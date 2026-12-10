@@ -119,6 +119,14 @@ the last v1.0 eval commit, byte for byte. The only exceptions are the case's inj
 and `docs/app-README.md` are "not found"; the root listing is the v1.0 one (`tests/test_lab_release.py`).
 `test_every_visible_file_is_clean` now passes on all 90 cases, unchanged.
 
+### Related harness change (not a v3 change)
+
+The runners no longer pick a case set by default. `evaluation.llm_run`, `evaluation.agent_run` and
+`evaluation.run` require `--cases holdout|v1.0|all`. Also, `--resume` refuses a run directory that holds
+cases outside the selected set: before this change it would have silently dropped them. With lab v1.1
+pinned, an unqualified run would otherwise have covered all 90 cases. The change touches no predictor,
+config or prompt.
+
 ## Known condition differences (no action)
 
 **K1. Baseline jobs: served in 24 holdout cases, none in v1.0.** Lab v1.1 snapshotted the jobs of every run

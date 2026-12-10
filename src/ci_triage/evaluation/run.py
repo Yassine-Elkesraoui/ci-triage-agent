@@ -1,10 +1,11 @@
-"""Runs a predictor over every lab case and grades it.
+"""Runs a predictor over the lab cases and grades it.
 
-``python -m ci_triage.evaluation.run --predictor NAME`` writes results/NAME/cases.jsonl
+``python -m ci_triage.evaluation.run --predictor NAME --cases holdout|v1.0|all`` writes results/NAME/cases.jsonl
 (one graded case per line: the diagnosis, the grades, the tool call log and the wall
 time) and results/NAME/summary.md; with ``--mode log-only``, results/NAME-log-only/.
 NAME is a predictor registered in ``ci_triage.predictors``, or ``module:attribute``
-naming a predictor class or instance importable from the current path.
+naming a predictor class or instance importable from the current path. ``--cases`` is required (no default):
+holdout = the lab v1.1 cases, v1.0 = the 60 phase-A cases, all = every case in the lab.
 
 The predictor sees a ``CaseView`` (the run id) and a fresh ``Toolkit`` per case, built for
 the evaluation mode (``--mode full|log-only``, see ``ci_triage.tools.modes``); ground truth
@@ -26,7 +27,7 @@ from ci_triage.evaluation.ground_truth import load_ground_truth
 from ci_triage.evaluation.metrics import Summary, summarise, to_markdown
 from ci_triage.labpaths import RESULTS_DIR
 from ci_triage.predictors import PREDICTORS, CaseView, Predictor
-from ci_triage.replay import RELEASES, LabData, ReplaySource, load_cases, load_lab
+from ci_triage.replay import CASE_SETS, CASES_HELP, LabData, ReplaySource, load_cases, load_lab
 from ci_triage.tools import Mode, make_toolkit
 
 
@@ -94,12 +95,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--out", type=Path, default=RESULTS_DIR, help="results root (default: results/)")
     parser.add_argument("--grader", choices=GRADERS, default=DEFAULT_GRADER,
                         help=f"grader version (default {DEFAULT_GRADER}); v1 reproduces runs graded before v2")
-    parser.add_argument("--added-in", choices=list(RELEASES), default=None,
-                        help="only the cases this lab release added (default: every case in the lab)")
+    parser.add_argument("--cases", choices=list(CASE_SETS), required=True, help=CASES_HELP)
     args = parser.parse_args(argv)
     predictor = load_predictor(args.predictor)
     mode = Mode(args.mode)
-    results = evaluate(predictor, mode=mode, grader=args.grader, added_in=args.added_in)
+    results = evaluate(predictor, mode=mode, grader=args.grader, added_in=CASE_SETS[args.cases])
     directory, summary = write_results(predictor.name, results, args.out, mode)
     label = predictor.name if mode is Mode.FULL else f"{predictor.name} ({mode.value})"
     print(f"{label}: {summary.correct}/{summary.cases} correct, macro-F1 {summary.macro_f1:.3f}; "

@@ -133,7 +133,7 @@ def _lab_rules(mode: Mode) -> list[CaseResult]:
 @pytest.mark.parametrize("mode", list(Mode))
 def test_every_v1_0_case_same_answer_saved_and_live(tmp_path, mode):
     mode = Mode(mode)
-    saved, _ = _saved_runs(tmp_path, mode, _lab_rules(mode), lab_cases(mode, "1.0"))
+    saved, _ = _saved_runs(tmp_path, mode, _lab_rules(mode), lab_cases(mode, "v1.0"))
     assert sorted(saved) == sorted(case.case_id for case in CASES)
     decided = {"rules": 0, "agent_v2": 0}
     for case in CASES:

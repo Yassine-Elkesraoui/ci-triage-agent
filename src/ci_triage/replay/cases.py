@@ -22,6 +22,10 @@ from ci_triage.replay.labdata import SUPPORTED_SCHEMA_VERSIONS, LabData, load_la
 RELEASES: dict[str, range] = {"1.0": range(1, 61), "1.1": range(61, 91)}
 assert tuple(RELEASES) == SUPPORTED_SCHEMA_VERSIONS
 
+# The case sets a runner can be asked for (``--cases``, required, no default): name -> ``added_in``.
+CASE_SETS: dict[str, str | None] = {"holdout": "1.1", "v1.0": "1.0", "all": None}
+CASES_HELP = "which cases to run (required): holdout = inj-061..090 (lab v1.1), v1.0 = inj-001..060, all = every case"
+
 
 @dataclass(frozen=True)
 class Case:

@@ -1,6 +1,10 @@
 """Runs the tool-using agent over the lab cases, one case at a time, safe to stop and resume.
 
-``python -m ci_triage.evaluation.agent_run --backend gemini|ollama --mode log-only|full [--config ...] [--resume]``
+``python -m ci_triage.evaluation.agent_run --backend gemini|ollama --cases holdout|v1.0|all --mode log-only|full
+[--config ...] [--resume]``
+
+``--cases`` is required: no run picks its cases by default (holdout = the lab v1.1 cases, v1.0 = the 60
+phase-A cases). A run directory is resumed only with the case set it holds.
 
 Settings come from one pre-registered config (default ``configs/agent_v1.toml``; ``configs/agent_v2.toml`` for
 agent v2, whose ``[agent] loop = "v2"`` selects ``loop_v2.ToolAgentV2``), printed at the start of every run and
@@ -166,6 +170,9 @@ def run_cases(agent: ToolAgent | ToolAgentV2, cases: Sequence[EvalCase], directo
         raise SystemExit(f"{path} already has {len(existing)} cases; pass --resume to continue it, "
                          "or move it away to start over")
     known = {case.case_id for case in cases}
+    if foreign := sorted({r.case_id for r in existing} - known):
+        raise SystemExit(f"{path} holds {len(foreign)} cases outside the selected case set ({foreign[0]}, ...); "
+                         "resuming would drop them: pick the case set it was run with, or another --out")
     kept = [r for r in existing if r.status in SCORED and r.case_id in known]  # api_error cases run again
     other = sorted({r.result.grader for r in kept if r.result is not None} - {grader})
     if other:
@@ -356,7 +363,10 @@ def check_run_plan(loaded: LoadedAgentConfig, backend: str, mode: Mode | str, ou
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m ci_triage.evaluation.agent_run",
                                      description=__doc__.split("\n")[0])
+    from ci_triage.replay import CASE_SETS, CASES_HELP
+
     parser.add_argument("--backend", choices=["gemini", "ollama"], required=True)
+    parser.add_argument("--cases", choices=list(CASE_SETS), required=True, help=CASES_HELP)
     parser.add_argument("--mode", choices=[m.value for m in Mode], required=True)
     parser.add_argument("--config", type=Path, default=DEFAULT_AGENT_CONFIG)
     parser.add_argument("--resume", action="store_true", help="skip cases already done; re-run api_error ones")
@@ -366,7 +376,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     args = parser.parse_args(argv)
     loaded = load_agent_config(args.config)
     mode = Mode(args.mode)
-    cases = lab_cases(mode)
+    cases = lab_cases(mode, args.cases)
     check_run_plan(loaded, args.backend, mode, args.out, len(cases))
     print(f"config {loaded.path} (sha256 {loaded.sha256[:16]}), prompt sha256 {loaded.prompt.sha256[:16]}, "
           f"bundle config sha256 {loaded.bundle.sha256[:16]}")

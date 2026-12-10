@@ -156,9 +156,16 @@ decisive error line).
 ## Evaluation
 
 ```bash
-python -m ci_triage.evaluation.run --predictor constant      # or random, rules
-python -m ci_triage.evaluation.run --predictor rules --mode log-only
-PYTHONPATH=tests python -m ci_triage.evaluation.run --predictor oracle:OraclePredictor
+python -m ci_triage.evaluation.run --predictor constant --cases v1.0      # or random, rules
+python -m ci_triage.evaluation.run --predictor rules --cases v1.0 --mode log-only
+PYTHONPATH=tests python -m ci_triage.evaluation.run --predictor oracle:OraclePredictor --cases v1.0
+```
+
+`--cases` is required by every runner (`run`, `llm_run`, `agent_run`), with no default: `holdout` (the 30
+lab v1.1 cases, phase B), `v1.0` (the 60 phase-A cases) or `all`. A run directory is resumed only with the
+case set it holds.
+
+```bash
 ```
 
 writes `results/<name>/cases.jsonl` (per case: the diagnosis, its grades, the tool call log and the
@@ -242,8 +249,8 @@ description, answer format and repair message are unchanged. v1 was never run; i
 unchanged for the record.
 
 ```bash
-python -m ci_triage.evaluation.llm_run --backend gemini --mode log-only            # or --backend ollama
-python -m ci_triage.evaluation.llm_run --backend gemini --mode log-only --resume   # after a cap or api_error
+python -m ci_triage.evaluation.llm_run --backend gemini --cases v1.0 --mode log-only            # or --backend ollama
+python -m ci_triage.evaluation.llm_run --backend gemini --cases v1.0 --mode log-only --resume   # after a cap or api_error
 python tests/smoke_llm.py gemini ollama        # live smoke test on the synthetic run, not a lab case
 ```
 
@@ -287,8 +294,8 @@ output limit, answer schema, validation and repair as D6a.
   Ollama full. For each backend, log-only first: it is the headline condition.
 
 ```bash
-python -m ci_triage.evaluation.agent_run --backend gemini --mode log-only            # first, per the plan
-python -m ci_triage.evaluation.agent_run --backend gemini --mode log-only --resume   # after a cap or api_error
+python -m ci_triage.evaluation.agent_run --backend gemini --cases v1.0 --mode log-only            # first, per the plan
+python -m ci_triage.evaluation.agent_run --backend gemini --cases v1.0 --mode log-only --resume   # after a cap or api_error
 python tests/smoke_agent.py gemini ollama --mode log-only   # live smoke test on the synthetic run
 ```
 
@@ -314,7 +321,7 @@ the default). Same models, temperature, seed, 1,536 output tokens, 8 turns, one 
   prompt, the check uses that count plus the estimate for the new content only.
 
 ```bash
-python -m ci_triage.evaluation.agent_run --config configs/agent_v2.toml --backend gemini --mode log-only
+python -m ci_triage.evaluation.agent_run --config configs/agent_v2.toml --backend gemini --cases holdout --mode log-only
 python tests/smoke_agent.py gemini ollama --config configs/agent_v2.toml   # live smoke test, synthetic run
 ```
 
@@ -333,7 +340,7 @@ the one place the choice is made.
   cases in both modes (scripted model whose answer depends on the bundle it saw).
 
 ```bash
-python -m ci_triage.evaluation.run --predictor rules --mode log-only
-python -m ci_triage.evaluation.agent_run --config configs/agent_v2.toml --backend gemini --mode log-only
+python -m ci_triage.evaluation.run --predictor rules --cases holdout --mode log-only
+python -m ci_triage.evaluation.agent_run --config configs/agent_v2.toml --backend gemini --cases holdout --mode log-only
 python -m ci_triage.evaluation.hybrid_run --backend gemini --mode log-only
 ```

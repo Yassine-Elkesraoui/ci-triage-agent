@@ -1,6 +1,10 @@
 """Runs an LLM baseline over the lab cases, one case at a time, safe to stop and resume.
 
-``python -m ci_triage.evaluation.llm_run --backend gemini|ollama [--mode log-only] [--resume] [--grader v1|v2]``
+``python -m ci_triage.evaluation.llm_run --backend gemini|ollama --cases holdout|v1.0|all [--mode log-only] [--resume]
+[--grader v1|v2]``
+
+``--cases`` is required: no run picks its cases by default (holdout = the lab v1.1 cases, v1.0 = the 60
+phase-A cases). A run directory is resumed only with the case set it holds.
 
 Settings come from one pre-registered config file (default ``configs/one_call_v2.toml``), printed at
 the start of every run and verbatim in every summary.md.
@@ -80,10 +84,13 @@ class RunReport:
         return [r.case_id for r in self.records if r.status == "api_error"]
 
 
-def lab_cases(mode: Mode | str, added_in: str | None = None) -> list[EvalCase]:
-    """Every case of the lab, or with ``added_in`` the cases of that lab release (see ``load_cases``)."""
-    from ci_triage.replay import ReplaySource, load_cases, load_lab
+def lab_cases(mode: Mode | str, case_set: str) -> list[EvalCase]:
+    """The lab cases of ``case_set`` (a key of ``CASE_SETS``: holdout, v1.0 or all); there is no default."""
+    from ci_triage.replay import CASE_SETS, ReplaySource, load_cases, load_lab
 
+    if case_set not in CASE_SETS:
+        raise ValueError(f"case set {case_set!r}: expected one of {', '.join(CASE_SETS)}")
+    added_in = CASE_SETS[case_set]
     lab = load_lab()
     truth = load_ground_truth(lab.root)
     return [EvalCase(case.case_id, case.eval_run_id, truth[case.case_id],
@@ -108,6 +115,9 @@ def run_cases(predictor: LLMOncePredictor, cases: Sequence[EvalCase], directory:
         raise SystemExit(f"{path} already has {len(existing)} cases; pass --resume to continue it, "
                          "or move it away to start over")
     known = {case.case_id for case in cases}
+    if foreign := sorted({r.case_id for r in existing} - known):
+        raise SystemExit(f"{path} holds {len(foreign)} cases outside the selected case set ({foreign[0]}, ...); "
+                         "resuming would drop them: pick the case set it was run with, or another --out")
     kept = [r for r in existing if r.status in SCORED and r.case_id in known]  # api_error cases run again
     other = sorted({r.result.grader for r in kept if r.result is not None} - {grader})
     if other:
@@ -237,7 +247,10 @@ def make_caller(client: LLMClient, loaded: LoadedConfig, results_root: Path,
 
 def main(argv: Sequence[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="python -m ci_triage.evaluation.llm_run", description=__doc__.split("\n")[0])
+    from ci_triage.replay import CASE_SETS, CASES_HELP
+
     parser.add_argument("--backend", choices=["gemini", "ollama"], required=True)
+    parser.add_argument("--cases", choices=list(CASE_SETS), required=True, help=CASES_HELP)
     parser.add_argument("--mode", choices=[m.value for m in Mode], default=Mode.FULL.value)
     parser.add_argument("--config", type=Path, default=DEFAULT_CONFIG)
     parser.add_argument("--resume", action="store_true", help="skip cases already done; re-run api_error ones")
@@ -253,7 +266,7 @@ def main(argv: Sequence[str] | None = None) -> None:
     predictor = LLMOncePredictor(make_caller(make_client(args.backend, loaded), loaded, args.out, args.daily_cap),
                                  loaded)
     name = predictor.name if mode is Mode.FULL else f"{predictor.name}-{mode.value}"
-    report = run_cases(predictor, lab_cases(mode), args.out / name, resume=args.resume, mode=mode,
+    report = run_cases(predictor, lab_cases(mode, args.cases), args.out / name, resume=args.resume, mode=mode,
                        grader=args.grader)
     print(f"{report.ran} cases run, {report.skipped} skipped as done; wrote {report.directory}")
     if report.api_errors:

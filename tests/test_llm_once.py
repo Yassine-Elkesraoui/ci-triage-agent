@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 import synthetic as s
-from conftest import LAB_DIR, TRUTH
+from conftest import CASES, HOLDOUT_CASES, LAB_DIR, TRUTH
 
 from ci_triage.diagnosis import Category, Diagnosis
 from ci_triage.evaluation.grader import grade_case
@@ -443,3 +443,47 @@ def s_msg(text: str):
     from ci_triage.llm.clients import Message
 
     return Message("user", text)
+
+
+# -- which cases a run covers (--cases, required) -----------------------------------------------------------
+
+
+def test_cli_requires_the_case_set(tmp_path, capsys, monkeypatch):
+    from ci_triage.evaluation import llm_run
+
+    monkeypatch.setattr(llm_run, "make_client", lambda *_: pytest.fail("a client was made without a case set"))
+    with pytest.raises(SystemExit) as exit_:
+        llm_run.main(["--backend", "gemini", "--mode", "log-only", "--out", str(tmp_path)])
+    assert exit_.value.code == 2 and "--cases" in capsys.readouterr().err
+    with pytest.raises(SystemExit) as exit_:
+        llm_run.main(["--backend", "gemini", "--cases", "1.1", "--out", str(tmp_path)])
+    assert exit_.value.code == 2 and "invalid choice" in capsys.readouterr().err
+    assert not any(tmp_path.iterdir())
+
+
+def test_lab_cases_takes_a_named_case_set_and_has_no_default():
+    from ci_triage.evaluation.llm_run import lab_cases
+
+    assert [c.case_id for c in lab_cases(Mode.LOG_ONLY, "v1.0")] == [c.case_id for c in CASES]
+    assert [c.case_id for c in lab_cases(Mode.LOG_ONLY, "all")] == \
+        [c.case_id for c in CASES] + [c.case_id for c in HOLDOUT_CASES]
+    if HOLDOUT_CASES:
+        assert [c.case_id for c in lab_cases(Mode.LOG_ONLY, "holdout")] == [c.case_id for c in HOLDOUT_CASES]
+    else:
+        with pytest.raises(ValueError, match="added_in"):
+            lab_cases(Mode.LOG_ONLY, "holdout")
+    with pytest.raises(ValueError, match="case set"):
+        lab_cases(Mode.FULL, "1.1")
+    with pytest.raises(TypeError):
+        lab_cases(Mode.FULL)  # type: ignore[call-arg]
+
+
+def test_resume_refuses_a_directory_holding_other_cases(tmp_path):
+    """Resuming with another case set would drop the records it holds: refused, with no model call."""
+    run_cases(predictor(FakeClient.of([s.VALID_DIAGNOSIS] * 2)), synthetic_cases("a", "b"), tmp_path,
+              echo=lambda _: None)
+    before = (tmp_path / "cases.jsonl").read_bytes()
+    client = FakeClient.of([])
+    with pytest.raises(SystemExit, match="outside the selected case set"):
+        run_cases(predictor(client), synthetic_cases("c"), tmp_path, resume=True, echo=lambda _: None)
+    assert (tmp_path / "cases.jsonl").read_bytes() == before and client.calls == []

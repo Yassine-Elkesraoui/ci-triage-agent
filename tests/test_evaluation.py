@@ -254,14 +254,14 @@ def test_runner_writes_cases_and_summary(tmp_path, constant_results):
 
 
 def test_runner_cli(tmp_path, capsys):
-    main(["--predictor", "constant", "--added-in", "1.0", "--out", str(tmp_path)])
+    main(["--predictor", "constant", "--cases", "v1.0", "--out", str(tmp_path)])
     assert "constant: 10/60 correct" in capsys.readouterr().out
     assert (tmp_path / "constant" / "summary.md").is_file()
     assert sum(1 for _ in (tmp_path / "constant" / "cases.jsonl").open(encoding="utf-8")) == 60
 
 
 def test_runner_cli_log_only(tmp_path, capsys):
-    main(["--predictor", "constant", "--mode", "log-only", "--added-in", "1.0", "--out", str(tmp_path)])
+    main(["--predictor", "constant", "--mode", "log-only", "--cases", "v1.0", "--out", str(tmp_path)])
     assert "constant (log-only): 10/60 correct" in capsys.readouterr().out
     markdown = (tmp_path / "constant-log-only" / "summary.md").read_text(encoding="utf-8")
     assert markdown.startswith("# Evaluation: constant (log-only mode)\n")
@@ -310,3 +310,11 @@ def test_load_predictor():
     assert isinstance(load_predictor("oracle:OraclePredictor"), OraclePredictor)
     with pytest.raises(SystemExit):
         load_predictor("nope")
+
+
+def test_runner_cli_requires_the_case_set(tmp_path, capsys):
+    """No default case set: without --cases nothing runs (lab v1.1 holds both the v1.0 cases and the holdout)."""
+    with pytest.raises(SystemExit) as exit_:
+        main(["--predictor", "constant", "--out", str(tmp_path)])
+    assert exit_.value.code == 2 and "--cases" in capsys.readouterr().err
+    assert not any(tmp_path.iterdir())

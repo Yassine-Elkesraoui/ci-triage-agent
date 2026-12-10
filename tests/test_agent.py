@@ -707,3 +707,28 @@ def test_ollama_chat_offers_tools_reads_calls_and_reports_the_server(monkeypatch
     info = client.server_info()
     assert info["ollama_server_version"] == "0.40.15" and (info["model_size_bytes"], info["model_vram_bytes"]) == (10, 4)
     assert info["cpu_count"] and "os" in info
+
+
+# -- which cases a run covers (--cases, required) -----------------------------------------------------------
+
+
+def test_cli_requires_the_case_set(tmp_path, capsys, monkeypatch):
+    from ci_triage.evaluation import agent_run
+
+    monkeypatch.setattr(agent_run, "make_client", lambda *_: pytest.fail("a client was made without a case set"))
+    for config in ("configs/agent_v1.toml", "configs/agent_v2.toml"):
+        with pytest.raises(SystemExit) as exit_:
+            agent_run.main(["--config", str(REPO_ROOT / config), "--backend", "gemini", "--mode", "log-only",
+                            "--out", str(tmp_path)])
+        assert exit_.value.code == 2 and "--cases" in capsys.readouterr().err
+    assert not any(tmp_path.iterdir())
+
+
+def test_resume_refuses_a_directory_holding_other_cases(tmp_path):
+    """Resuming with another case set would drop the records it holds: refused, with no model call."""
+    run_cases(make_agent(FakeClient.of([ANSWER, ANSWER])), synthetic_cases("a", "b"), tmp_path, echo=quiet, env={})
+    before = (tmp_path / "cases.jsonl").read_bytes()
+    client = FakeClient.of([])
+    with pytest.raises(SystemExit, match="outside the selected case set"):
+        run_cases(make_agent(client), synthetic_cases("c"), tmp_path, resume=True, echo=quiet, env={})
+    assert (tmp_path / "cases.jsonl").read_bytes() == before and client.chats == []
