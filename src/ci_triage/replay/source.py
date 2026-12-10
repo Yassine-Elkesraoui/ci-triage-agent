@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 from datetime import datetime
+from functools import lru_cache
 from typing import Any
 
 from ci_triage._git import EMPTY_TREE, Git
@@ -12,6 +13,8 @@ from ci_triage.replay.cases import Case
 from ci_triage.replay.labdata import LabData, load_lab
 from ci_triage.replay.redaction import (
     HIDDEN_PATHS,
+    LAB_RELEASE,
+    LAB_RELEASE_FILES,
     REDACTED,
     hidden_files_marker,
     is_hidden,
@@ -24,6 +27,8 @@ from ci_triage.replay.redaction import (
 DEFAULT_BRANCH = "main"
 OUT_OF_SCOPE = "not available in this case's scope"
 _BRANCH_REFS = {"main", "HEAD", "refs/heads/main"}
+
+TreeEntry = tuple[str, str, str, str]  # (mode, type, object id, path), as Git.ls_tree gives them
 
 
 def _ts(value: str) -> datetime:
@@ -48,6 +53,39 @@ def _decode(data: bytes) -> tuple[str, str]:
         return "utf-8", data.decode("utf-8")
     except UnicodeDecodeError:
         return "base64", base64.b64encode(data).decode("ascii")
+
+
+def _git_order(entry: TreeEntry) -> bytes:
+    """How git orders the entries of one tree: by name, a tree's name read as if it ended in "/"."""
+    name = entry[3].rsplit("/", 1)[-1]
+    return (name + "/" if entry[1] == "tree" else name).encode("utf-8")
+
+
+@lru_cache(maxsize=None)
+def released_tree(git: Git, sha: str) -> dict[str, TreeEntry]:
+    """Every path of ``sha``'s tree as served at a commit after the lab release (redaction rule 6).
+
+    The paths in ``LAB_RELEASE_FILES`` are taken from the release's parent instead of ``sha``: kept where they
+    existed there (README.md, the application's), left out where they did not (LICENSE, docs/app-README.md).
+    A directory exists if something served is under it.
+    """
+    before = {entry[3]: entry for entry in git.ls_tree_all(git.commit_header(LAB_RELEASE)[1][0])}
+    real = git.ls_tree_all(sha)
+    leaves = [entry for entry in real if entry[1] != "tree" and entry[3] not in LAB_RELEASE_FILES]
+    leaves += [before[path] for path in LAB_RELEASE_FILES if path in before]
+    trees = {entry[3]: entry for entry in real if entry[1] == "tree"}
+    dirs = {"/".join(parts[:i]) for parts in (entry[3].split("/") for entry in leaves) for i in range(1, len(parts))}
+    return {entry[3]: entry for entry in leaves + [trees.get(d) or before[d] for d in sorted(dirs)]}
+
+
+def ls_released(git: Git, sha: str, path: str = "") -> list[TreeEntry]:
+    """``Git.ls_tree(sha, path)`` over ``released_tree(git, sha)``: one entry for a path, the children in git
+    order for a directory (``path`` ending in "/", or "" for the root)."""
+    tree = released_tree(git, sha)
+    if path and not path.endswith("/"):
+        return [tree[path]] if path in tree else []
+    parent = path.rstrip("/")
+    return sorted((entry for name, entry in tree.items() if name.rpartition("/")[0] == parent), key=_git_order)
 
 
 def diff_payload(git: Git, base: str, head: str) -> JSON:
@@ -80,7 +118,11 @@ class ReplaySource:
       ``get_run``, whatever its outcome. They are named here on their own, so
       they stay in scope whatever the rule for the case's own commits says. The
       v1.0 cases have none (every v1.0 commit ran once), so their outputs do not
-      change.
+      change;
+    - the lab's own release files (README.md, LICENSE, docs/) are served at
+      every commit as the v1.0 eval commits have them (redaction rule 6, a
+      phase-B v3 change): the application's README, no LICENSE, no docs/.
+      Every v1.0 commit predates the lab release, so v1.0 output does not change.
 
     Anything else, including other cases' runs and commits, later runs (no time
     travel: nothing created after the eval run finished) and unknown ids,
@@ -117,6 +159,33 @@ class ReplaySource:
             run["id"] for run in self._lab.listed_runs.values()
             if run["head_sha"] in self._own_commits and self._before_cutoff(run)
         }
+        self._check_lab_release()
+
+    # -- the lab release (redaction rule 6) -------------------------------------
+
+    def _after_release(self, sha: str) -> bool:
+        return self._lab.git.is_ancestor(LAB_RELEASE, sha)
+
+    def _check_lab_release(self) -> None:
+        """Rule 6 is exact only if the scope lies on one side of the release and, after it, no commit in scope
+        changed a lab release file: then no diff in scope touches one, and file reads agree with every diff."""
+        git = self._lab.git
+        scope = self._own_commits | {self.baseline_commit}
+        after = {sha for sha in scope if self._after_release(sha)}
+        if after and after != scope:
+            raise ValueError("this case's scope straddles the lab release commit; the replay cannot serve it")
+
+        def release_files(sha: str) -> set[TreeEntry]:
+            return {entry for entry in git.ls_tree_all(sha) if entry[3] in LAB_RELEASE_FILES}
+
+        if any(release_files(sha) != release_files(LAB_RELEASE) for sha in after):
+            raise ValueError("a commit in this case's scope changed a lab release file; the replay cannot serve it")
+
+    def _ls_tree(self, sha: str, path: str = "") -> list[TreeEntry]:
+        """``Git.ls_tree`` as served: the real tree before the lab release, ``released_tree`` after it."""
+        if not self._after_release(sha):
+            return self._lab.git.ls_tree(sha, path)
+        return ls_released(self._lab.git, sha, path)
 
     # -- scope ----------------------------------------------------------------
 
@@ -220,7 +289,7 @@ class ReplaySource:
         if is_hidden(clean):
             return NotAvailable(what, "not found")
         if clean:
-            entries = self._lab.git.ls_tree(sha, clean)
+            entries = self._ls_tree(sha, clean)
             entry = next((e for e in entries if e[3] == clean), None)
             if entry is None:
                 return NotAvailable(what, "not found")
@@ -234,7 +303,7 @@ class ReplaySource:
                 {"type": "file", "path": clean, "sha": oid, "size": len(data), "encoding": encoding, "content": content}
             )
         if kind == "tree":
-            listing = self._lab.git.ls_tree(sha, clean + "/" if clean else "")
+            listing = self._ls_tree(sha, clean + "/" if clean else "")
             return {
                 "type": "dir",
                 "path": clean,

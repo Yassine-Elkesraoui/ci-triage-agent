@@ -1,0 +1,130 @@
+# Phase B deviations record
+
+The record of every departure from `docs/preregistration/phase-b.md` (sealed by commit `38a97db`, not edited
+since). Under its section 4, a change to the frozen plan or to a sealed phase-B component is called **v3** and
+is reported with the results it affects. Each entry gives the date, what was found, why it was handled as it
+was, exactly what changed, and what was seen of the holdout at that point.
+
+## D1 (v3). The replay serves the lab's release files as v1.0 saw them
+
+**Date:** 2026-12-10, during B1d (lab pin moved to v1.1, holdout sanity checks), before B3.
+
+**Blind.** At the time of this change, no phase-B predictor (rules v1, one-call v2, agent v1, agent v2,
+hybrid v1) and no sanity predictor (constant, random) had run on any holdout case. No LLM was called on it:
+the call ledger's last entry is 2026-11-19, before the holdout's first lab commit (2026-11-20). The only
+predictor that had seen the holdout was the test-only oracle (`tests/oracle.py`), which answers from ground
+truth, in the B1d sanity checks. The change was made from the lab's git trees, not from any predictor output.
+
+### What was found
+
+`tests/test_leak.py::test_every_visible_file_is_clean` failed on lab v1.1. The lab's v1.0 release commit
+`2b362bc` ("docs: lab README, MIT license, API snapshots") changed three files outside `injections/`:
+
+- it replaced the application's `README.md` with the dataset README;
+- it added `LICENSE`, which names the lab's owner;
+- it added `docs/app-README.md`, which is the application's README, moved.
+
+All 60 v1.0 eval commits predate `2b362bc`, and all 30 holdout eval commits descend from it. So at every
+holdout commit, `get_file("README.md")` served the dataset README, in both modes, at the default ref. It
+holds the benchmark description ("A labelled benchmark of 60 real GitHub Actions failures..."), a
+per-category table (how each category was injected, where CI breaks, typical log evidence, what it is easily
+confused with), and the v1.0 case ids. The root listing also showed `LICENSE` and `docs/`. No holdout label,
+record or log was in these files, and `injections/` stayed hidden. But no v1.0 case was ever served them, and
+section 1 says labels are isolated "exactly as in v1.0".
+
+### Classification
+
+Every path outside `injections/` that differs between the tree of the last v1.0 eval commit (`inj-060`,
+`5a4a5ce`) and the tree of any holdout eval commit, other than that case's own injected change. The same
+four paths differ in all 30 cases:
+
+| path | change | class | why |
+|---|---|---|---|
+| `README.md` | modified | lab | the dataset README replaced the application's README in `2b362bc` |
+| `LICENSE` | added | lab | added by `2b362bc` |
+| `docs/app-README.md` | added | lab | added by `2b362bc` (the application's README, moved) |
+| `requirements.txt` | modified | app | `inj-060`'s own injected pin, present at its eval commit and reverted by `a128998`. Every holdout tree has the version from before that pin, the one the other v1.0 eval commits have. |
+
+No other path differs. A test (`tests/test_lab_release.py`) recomputes this table for every holdout case.
+
+### Why it was fixed before B3
+
+- The exposure would not affect every predictor alike. Rules v1 and the one-call bundle never read
+  `README.md`. Agent v1 and v2 can call `get_file("README.md")` or list the root. In the saved agent v1
+  runs on v1.0, no call did. But nothing prevents it, and the README is a category cheat sheet that no v1.0
+  case offered. So it could bias P1 and P2 (agent v2 vs agent v1) and, through agent v2, P3 and P4.
+- Section 1 promises the holdout the same conditions as v1.0. Restoring them is a narrow change that can be
+  tested.
+- Fixing it before any phase-B predictor has seen the holdout means the fix cannot be tuned on holdout
+  results. Leaving it and only reporting reads afterwards (the alternative) would have left the primary
+  tests exposed to an unequal condition.
+
+### What changed
+
+A new redaction rule 6, in `src/ci_triage/replay/redaction.py` and `src/ci_triage/replay/source.py`:
+
+- `LAB_RELEASE = 2b362bc7d69862b534cfd102ed5dc9c9e297dccc`, and
+  `LAB_RELEASE_FILES = (LICENSE, README.md, docs/app-README.md)`, the paths outside `injections/` that this
+  commit changed.
+- At a commit that descends from `LAB_RELEASE`, `get_file` reads and directory listings use
+  `released_tree`. That is the commit's tree with each release file taken from `LAB_RELEASE`'s parent
+  instead: `README.md` is the application's README (blob `3cc8f5a`, the blob every v1.0 eval commit has),
+  and `LICENSE` and `docs/app-README.md` are absent. So `docs/` is absent too, and the root listing is the
+  v1.0 one. A missing release file is refused as "not found", the same refusal as any path that never
+  existed.
+- At a commit that does not descend from `LAB_RELEASE`, nothing changes: the replay reads git as before.
+  No commit in any v1.0 case's scope descends from it.
+- Guards in `ReplaySource`: a case whose scope (its baseline plus its own commits) straddles `LAB_RELEASE`
+  is refused, as is one where a commit in scope after it has different release files. With both guards, no
+  diff in scope can touch a release file, so `get_commit` and `compare` agree with `get_file` and needed no
+  change. All 90 cases pass both guards.
+- `Git.ls_tree_all` (`src/ci_triage/_git.py`): the full recursive tree, used to build `released_tree`.
+- Not changed: runs, jobs, logs, diffs, `HIDDEN_PATHS`, the identity rules, every predictor, prompt, config
+  and the grader. One thing is left as it was: a commit's `tree_sha` (in `get_commit`) and a run's
+  `head_commit.tree_id` are still the real git tree ids. They are opaque hashes, no tool accepts a tree id
+  as a ref, and changing them would mean making up ids.
+
+### Proof that the 60 v1.0 cases are served byte-identically
+
+1. **By construction.** Rule 6 applies only at commits that descend from `LAB_RELEASE`. For every v1.0 case,
+   no commit in its scope does. Each of those commits also has the release files exactly as
+   `LAB_RELEASE`'s parent has them: the application's README, no `LICENSE`, no `docs/`
+   (`test_no_v1_0_scope_reaches_the_release`, all 60).
+2. **Snapshot.** `tests/test_same_commit_reruns.py` recomputes `tests/data/replay_v1_0.json` (written at
+   `38a97db`, before any phase-B replay change): the one-call bundle, a fixed battery of tool calls and every
+   tool output rules v1 reads, for all 60 cases in both modes. Every digest is unchanged, against lab v1.1 and
+   against lab v1.0.
+3. **Old code against new code.** The replay from before this change (`source.py` at `3ff5c94`) and the
+   new one were run side by side on everything a case can reach: `list_runs`; `get_run`, `get_jobs` and
+   `get_job_log` for every listed run and job; `get_commit` for HEAD, main and every commit in scope;
+   `compare` for every pair in scope; and `get_file` for every path of every tree in scope, plus the
+   release files, `injections` and a missing path. For the 60 v1.0 cases, 53,186 outputs were compared, every
+   one byte-identical (`repr` equal), against lab v1.1 (`eaafe72`) and against lab v1.0 (`2b362bc`). On the
+   holdout (lab v1.1, 106,816 outputs), the only outputs that differ are `get_file` of the root listing,
+   `README.md`, `LICENSE`, `docs` and `docs/app-README.md`: 150 each (30 cases × 5 refs), 750 in all, which
+   is exactly what rule 6 is for.
+4. **Full test suite** against lab v1.1 and against a full clone of lab v1.0 (`2b362bc`):
+   - lab v1.1 (`eaafe72`): 4912 passed, 0 failed, 59 skipped. That includes
+     `test_every_visible_file_is_clean`, the B1d failure, which passes unchanged.
+   - lab v1.0: 3599 passed, 0 failed, 125 skipped (83 holdout-only tests skip themselves on v1.0: 77 in `test_holdout.py`, 6 in `test_lab_release.py`).
+   - The other skips are the same as before this change: 14 "not a rules run" and 4 "an LLM run's
+     summary.md also holds the model-call figures" (both labs); 41 (v1.1) and 24 (v1.0) "no removed line of
+     8+ characters is absent from the eval-commit version of the file".
+
+### What the holdout is served now
+
+At every holdout commit in scope, in both modes and at every ref, the replay serves every path exactly as at
+the last v1.0 eval commit, byte for byte. The only exceptions are the case's injected file and
+`requirements.txt` (the app difference above). `README.md` is the application's README; `LICENSE`, `docs/`
+and `docs/app-README.md` are "not found"; the root listing is the v1.0 one (`tests/test_lab_release.py`).
+`test_every_visible_file_is_clean` now passes on all 90 cases, unchanged.
+
+## Known condition differences (no action)
+
+**K1. Baseline jobs: served in 24 holdout cases, none in v1.0.** Lab v1.1 snapshotted the jobs of every run
+it references. So when a holdout case's baseline is one of its own parent runs, `get_jobs(baseline)` returns
+that run's jobs, all green. Lab v1.0 captured no baseline jobs, and there the replay answers "jobs were not
+captured for this run". This follows the sealed design, which serves a baseline "as run status and jobs (no
+logs)", and no log is served in any case. Jobs are served in 4 holdout cases per category, so their
+presence says nothing about the label (`test_baseline_jobs_are_served_alike_in_every_category`). It is a
+condition difference between v1.0 and the holdout, reported here and with the B3 results. No action.

@@ -108,5 +108,16 @@ class Git:
             entries.append((mode, kind, oid, name))
         return entries
 
+    @lru_cache(maxsize=None)
+    def ls_tree_all(self, sha: str) -> tuple[tuple[str, str, str, str], ...]:
+        """Every entry of ``sha``'s tree, recursively, trees included: (mode, type, object id, path)."""
+        out = self._run("ls-tree", "-r", "-t", "-z", sha).stdout.decode("utf-8", errors="replace")
+        entries = []
+        for record in filter(None, out.split("\0")):
+            meta, name = record.split("\t", 1)
+            mode, kind, oid = meta.split()
+            entries.append((mode, kind, oid, name))
+        return tuple(entries)
+
     def blob(self, oid: str) -> bytes:
         return self._run("cat-file", "blob", oid).stdout

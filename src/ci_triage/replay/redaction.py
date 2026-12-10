@@ -17,6 +17,16 @@ Rules:
    and diffs.
 5. Belt and braces: after rules 1-2, any string in run or job JSON that still
    matches ``LABEL_MARKERS`` becomes ``<redacted>``.
+6. Lab release files (phase B, v3 replay change; ``docs/preregistration/phase-b-deviations.md``).
+   The lab's v1.0 release commit ``LAB_RELEASE`` replaced the application's
+   README.md with the dataset README, and added LICENSE and docs/app-README.md
+   (the app README, moved). Every v1.0 eval commit predates it; every v1.1
+   (holdout) commit descends from it. At a commit that descends from it, the
+   paths in ``LAB_RELEASE_FILES`` are served as they were at its parent, which
+   is how every v1.0 eval commit has them: README.md is the application's
+   README, LICENSE and docs/ do not exist. File reads and directory listings
+   follow this; a case whose scope straddles the release, or changes one of
+   these files, is refused (``ReplaySource``), so no diff ever shows them.
 
 Apart from rule 4, logs and file contents are served verbatim, since rewriting
 them would alter the evidence; the leak tests check them instead.
@@ -30,6 +40,10 @@ from typing import Any
 
 REDACTED = "<redacted>"
 HIDDEN_PATHS = ("injections",)
+# Rule 6: the lab's v1.0 release commit ("docs: lab README, MIT license, API snapshots"), and the paths outside
+# injections/ that it changed. Each is lab content, not the application's.
+LAB_RELEASE = "2b362bc7d69862b534cfd102ed5dc9c9e297dccc"
+LAB_RELEASE_FILES = ("LICENSE", "README.md", "docs/app-README.md")
 LABEL_MARKERS = re.compile(r'inj-\d|inject:|Revert "inject', re.IGNORECASE)
 IDENTITY = (
     (re.compile(r"Yassine-Elkesraoui", re.IGNORECASE), "example-org"),
