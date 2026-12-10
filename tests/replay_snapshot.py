@@ -84,7 +84,7 @@ def main() -> None:
     from ci_triage.replay import load_cases, load_lab
 
     lab = load_lab()
-    data = snapshot(load_cases(lab), lab)
+    data = snapshot(load_cases(lab, added_in="1.0"), lab)
     n = sum(len(d) for modes in data.values() for d in modes.values())
     print(f"{len(data)} cases, {n} digests")
     if args.write:

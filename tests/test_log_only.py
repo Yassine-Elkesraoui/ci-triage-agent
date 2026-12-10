@@ -19,6 +19,9 @@ from ci_triage.replay import ReplaySource
 from ci_triage.tools import LOG_ONLY_REASON, TOOLS, LogOnlySource, Mode, make_toolkit, tool_definitions
 from ci_triage.tools.models import CommitResult, CompareResult, FileResult, NotAvailableResult
 
+# Replay-only checks: they run on every case in the lab, the v1.1 holdout included (conftest).
+REPLAY_ALL_CASES = True
+
 REMOVED = ("get_commit", "compare")
 DIFF_KEYS = {"files", "patch", "patch_lines", "patch_offset", "base_commit", "head_commit", "parents", "hidden_files",
              "diff_note"}

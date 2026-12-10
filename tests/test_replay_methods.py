@@ -1,20 +1,28 @@
 """Every ReplaySource method works for every case, and missing data is NotAvailable."""
 
-from conftest import CASES, LAB
+import dataclasses
+
+import pytest
+from conftest import ALL_CASES, CASES, HOLDOUT_CASES, LAB
 
 from ci_triage.github_source import GitHubSource, NotAvailable
-from ci_triage.replay import ReplaySource
+from ci_triage.replay import ReplaySource, load_cases, release_of
 from ci_triage.replay.redaction import REDACTED
+
+# Replay-only checks: they run on every case in the lab, the v1.1 holdout included (conftest).
+REPLAY_ALL_CASES = True
 
 
 def _failed_jobs(jobs):
     return [job for job in jobs["jobs"] if job["conclusion"] in ("failure", "cancelled")]
 
 
-def test_sixty_cases():
+def test_sixty_v1_0_cases_and_the_holdout():
     assert len(CASES) == 60
     assert len({case.case_id for case in CASES}) == 60
-    assert all(len(case.eval_commit) == 40 for case in CASES)
+    assert len(HOLDOUT_CASES) == (0 if LAB.schema_version == "1.0" else 30)
+    assert len({case.case_id for case in ALL_CASES}) == len(ALL_CASES) == len(CASES) + len(HOLDOUT_CASES)
+    assert all(len(case.eval_commit) == 40 for case in ALL_CASES)
 
 
 def test_implements_protocol(source):
@@ -125,7 +133,7 @@ def test_runs_without_captured_jobs_are_not_available(source):
 def test_green_runs_have_no_logs():
     """Every job of every green run any case can see: a NotAvailable, never an exception."""
     checked = 0
-    for case in CASES:
+    for case in ALL_CASES:
         source = ReplaySource(case, LAB)
         for run in source.list_runs(limit=10_000)["workflow_runs"]:
             if run["conclusion"] == "success" and run["id"] in LAB.jobs_snapshots:
@@ -133,3 +141,41 @@ def test_green_runs_have_no_logs():
                     assert isinstance(source.get_job_log(job["id"]), NotAvailable)
                     checked += 1
     assert checked > 0
+
+
+# -- lab releases (schema_version 1.0 and 1.1) ------------------------------------------------------------------
+
+
+def test_unknown_schema_versions_are_refused(tmp_path):
+    from ci_triage.replay.labdata import schema_version
+
+    (tmp_path / "injections").mkdir()
+    for version in ("1.0", "1.1"):
+        (tmp_path / "injections" / "manifest.json").write_text(f'{{"schema_version": "{version}"}}', encoding="utf-8")
+        assert schema_version(tmp_path) == version
+    for bad in ('"1.2"', '"2.0"', "1.1", "null"):
+        (tmp_path / "injections" / "manifest.json").write_text(f'{{"schema_version": {bad}}}', encoding="utf-8")
+        with pytest.raises(ValueError, match="is not supported"):
+            schema_version(tmp_path)
+
+
+def test_the_index_must_hold_exactly_its_releases_cases():
+    """A lab whose index does not match its schema_version (60 cases for 1.0, 90 for 1.1) is refused."""
+    other = "1.1" if LAB.schema_version == "1.0" else "1.0"
+    with pytest.raises(ValueError, match="must hold each of"):
+        load_cases(dataclasses.replace(LAB, schema_version=other))
+
+
+def test_added_in_selects_one_release_and_refuses_what_the_lab_lacks():
+    assert [c.case_id for c in load_cases(LAB, added_in="1.0")] == [c.case_id for c in CASES]
+    assert all(release_of(c.case_id) == "1.0" for c in CASES)
+    assert all(release_of(c.case_id) == "1.1" for c in HOLDOUT_CASES)
+    assert [c.case_id for c in ALL_CASES if release_of(c.case_id) == "1.1"] == [c.case_id for c in HOLDOUT_CASES]
+    with pytest.raises(ValueError, match="added_in"):
+        load_cases(LAB, added_in="9.9")
+    if LAB.schema_version == "1.0":
+        with pytest.raises(ValueError, match="added_in"):
+            load_cases(LAB, added_in="1.1")
+    for bad in ("inj-000", "inj-091"):
+        with pytest.raises(ValueError, match="no known lab release"):
+            release_of(bad)

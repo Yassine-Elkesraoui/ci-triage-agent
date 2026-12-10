@@ -223,7 +223,7 @@ def test_unknown_grader_and_mixed_graders_are_refused():
 
 @pytest.fixture(scope="module")
 def oracle_by_grader():
-    return {g: evaluate(OraclePredictor(TRUTH), LAB, grader=g) for g in ("v1", "v2")}
+    return {g: evaluate(OraclePredictor(TRUTH), LAB, grader=g, added_in="1.0") for g in ("v1", "v2")}
 
 
 def test_oracle_under_both_graders(oracle_by_grader):
@@ -238,7 +238,7 @@ def test_oracle_under_both_graders(oracle_by_grader):
 
 @pytest.mark.parametrize("mode", list(Mode))
 def test_rules_v1_stays_fully_grounded_under_v2(mode):
-    s = summarise("rules", evaluate(RulesPredictor(), LAB, mode, grader="v2"), Mode(mode).value)
+    s = summarise("rules", evaluate(RulesPredictor(), LAB, mode, grader="v2", added_in="1.0"), Mode(mode).value)
     assert s.grounding_rate == s.quote_grounding_rate == 1.0
     assert s.quote_rules_followed == s.quotes and set(s.quote_rule_breaks) == set(QUOTE_RULES)
 

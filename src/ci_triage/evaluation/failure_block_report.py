@@ -1,6 +1,7 @@
 """How much key evidence extract_failure_block keeps, and how small its output is.
 
-Run ``python -m ci_triage.evaluation.failure_block_report`` for the tables.
+Run ``python -m ci_triage.evaluation.failure_block_report`` for the tables. Key evidence is defined for the
+v1.0 cases only (``key_evidence``), so the report covers those, whatever lab release is checked out.
 """
 
 from __future__ import annotations
@@ -51,7 +52,8 @@ def score_case(source: ReplaySource, truth: GroundTruth, max_chars: int | None =
 def score_all(lab: LabData | None = None, max_chars: int | None = None) -> list[CaseScore]:
     lab = lab or load_lab()
     truth = load_ground_truth(lab.root)
-    return [score_case(ReplaySource(case, lab), truth[case.case_id], max_chars) for case in load_cases(lab)]
+    return [score_case(ReplaySource(case, lab), truth[case.case_id], max_chars)
+            for case in load_cases(lab, added_in="1.0")]
 
 
 def _fraction(hits: int, total: int) -> str:

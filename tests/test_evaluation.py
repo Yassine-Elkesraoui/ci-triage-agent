@@ -35,17 +35,17 @@ def diagnosis(**overrides) -> Diagnosis:
 
 @pytest.fixture(scope="module")
 def oracle_results():
-    return evaluate(OraclePredictor(TRUTH), LAB)
+    return evaluate(OraclePredictor(TRUTH), LAB, added_in="1.0")
 
 
 @pytest.fixture(scope="module")
 def constant_results():
-    return evaluate(ConstantPredictor(), LAB)
+    return evaluate(ConstantPredictor(), LAB, added_in="1.0")
 
 
 @pytest.fixture(scope="module")
 def random_results():
-    return evaluate(RandomPredictor(seed=0), LAB)
+    return evaluate(RandomPredictor(seed=0), LAB, added_in="1.0")
 
 
 # -- the format -----------------------------------------------------------------
@@ -210,7 +210,7 @@ def test_random_scores_near_one_sixth(random_results):
     assert s.errors == 0
     assert 4 <= s.correct <= 16  # binomial(60, 1/6): mean 10, sd 2.9
     assert len({r.predicted_category for r in random_results}) == 6
-    assert [r.predicted_category for r in evaluate(RandomPredictor(seed=0), LAB)] == \
+    assert [r.predicted_category for r in evaluate(RandomPredictor(seed=0), LAB, added_in="1.0")] == \
            [r.predicted_category for r in random_results]
 
 
@@ -234,7 +234,7 @@ class Raises:
 
 
 def test_a_failing_prediction_is_graded_wrong_not_fatal():
-    results = evaluate(Raises(), LAB)
+    results = evaluate(Raises(), LAB, added_in="1.0")
     s = summarise("raises", results)
     assert s.errors == 60 and s.correct == 0 and s.brier == 0.0 and s.mean_tool_calls == 1
     assert all(r.error == "RuntimeError: model said no" and r.diagnosis is None for r in results)
@@ -254,14 +254,14 @@ def test_runner_writes_cases_and_summary(tmp_path, constant_results):
 
 
 def test_runner_cli(tmp_path, capsys):
-    main(["--predictor", "constant", "--out", str(tmp_path)])
+    main(["--predictor", "constant", "--added-in", "1.0", "--out", str(tmp_path)])
     assert "constant: 10/60 correct" in capsys.readouterr().out
     assert (tmp_path / "constant" / "summary.md").is_file()
     assert sum(1 for _ in (tmp_path / "constant" / "cases.jsonl").open(encoding="utf-8")) == 60
 
 
 def test_runner_cli_log_only(tmp_path, capsys):
-    main(["--predictor", "constant", "--mode", "log-only", "--out", str(tmp_path)])
+    main(["--predictor", "constant", "--mode", "log-only", "--added-in", "1.0", "--out", str(tmp_path)])
     assert "constant (log-only): 10/60 correct" in capsys.readouterr().out
     markdown = (tmp_path / "constant-log-only" / "summary.md").read_text(encoding="utf-8")
     assert markdown.startswith("# Evaluation: constant (log-only mode)\n")
@@ -294,7 +294,7 @@ class Probe:
 ])
 def test_evaluate_builds_each_case_toolkit_for_the_mode(mode, expected):
     probe = Probe()
-    results = evaluate(probe, LAB, mode=mode)
+    results = evaluate(probe, LAB, mode=mode, added_in="1.0")
     assert len(results) == len(probe.seen) == 60 and set(probe.seen) == {expected}
 
 

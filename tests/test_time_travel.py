@@ -6,6 +6,9 @@ from conftest import LAB, LAB_DIR
 
 from ci_triage.github_source import NotAvailable
 
+# Replay-only checks: they run on every case in the lab, the v1.1 holdout included (conftest).
+REPLAY_ALL_CASES = True
+
 
 def test_no_run_newer_than_eval_run(source, case):
     eval_created = LAB.run(case.eval_run_id)["created_at"]

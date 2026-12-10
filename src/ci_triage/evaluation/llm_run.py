@@ -80,14 +80,15 @@ class RunReport:
         return [r.case_id for r in self.records if r.status == "api_error"]
 
 
-def lab_cases(mode: Mode | str) -> list[EvalCase]:
+def lab_cases(mode: Mode | str, added_in: str | None = None) -> list[EvalCase]:
+    """Every case of the lab, or with ``added_in`` the cases of that lab release (see ``load_cases``)."""
     from ci_triage.replay import ReplaySource, load_cases, load_lab
 
     lab = load_lab()
     truth = load_ground_truth(lab.root)
     return [EvalCase(case.case_id, case.eval_run_id, truth[case.case_id],
                      lambda case=case: make_toolkit(ReplaySource(case, lab), case.eval_commit, mode))
-            for case in load_cases(lab)]
+            for case in load_cases(lab, added_in)]
 
 
 def read_records(path: Path) -> list[LLMCaseRecord]:

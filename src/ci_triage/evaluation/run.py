@@ -26,16 +26,17 @@ from ci_triage.evaluation.ground_truth import load_ground_truth
 from ci_triage.evaluation.metrics import Summary, summarise, to_markdown
 from ci_triage.labpaths import RESULTS_DIR
 from ci_triage.predictors import PREDICTORS, CaseView, Predictor
-from ci_triage.replay import LabData, ReplaySource, load_cases, load_lab
+from ci_triage.replay import RELEASES, LabData, ReplaySource, load_cases, load_lab
 from ci_triage.tools import Mode, make_toolkit
 
 
 def evaluate(predictor: Predictor, lab: LabData | None = None, mode: Mode | str = Mode.FULL,
-             grader: GraderVersion = DEFAULT_GRADER) -> list[CaseResult]:
+             grader: GraderVersion = DEFAULT_GRADER, added_in: str | None = None) -> list[CaseResult]:
+    """Every case of the lab, or with ``added_in`` the cases of that lab release (see ``load_cases``)."""
     lab = lab or load_lab()
     truth = load_ground_truth(lab.root)
     results = []
-    for case in load_cases(lab):
+    for case in load_cases(lab, added_in):
         toolkit = make_toolkit(ReplaySource(case, lab), case.eval_commit, mode)
         diagnosis, error = None, None
         start = time.perf_counter()
@@ -93,11 +94,13 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--out", type=Path, default=RESULTS_DIR, help="results root (default: results/)")
     parser.add_argument("--grader", choices=GRADERS, default=DEFAULT_GRADER,
                         help=f"grader version (default {DEFAULT_GRADER}); v1 reproduces runs graded before v2")
+    parser.add_argument("--added-in", choices=list(RELEASES), default=None,
+                        help="only the cases this lab release added (default: every case in the lab)")
     args = parser.parse_args(argv)
     predictor = load_predictor(args.predictor)
     mode = Mode(args.mode)
-    directory, summary = write_results(predictor.name, evaluate(predictor, mode=mode, grader=args.grader), args.out,
-                                       mode)
+    results = evaluate(predictor, mode=mode, grader=args.grader, added_in=args.added_in)
+    directory, summary = write_results(predictor.name, results, args.out, mode)
     label = predictor.name if mode is Mode.FULL else f"{predictor.name} ({mode.value})"
     print(f"{label}: {summary.correct}/{summary.cases} correct, macro-F1 {summary.macro_f1:.3f}; "
           f"wrote {directory}")

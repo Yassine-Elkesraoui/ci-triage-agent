@@ -15,6 +15,8 @@ from ci_triage.tools.github_tools import extract_failure_block
 from ci_triage.tools.models import ExtractFailureBlockInput
 from ci_triage.tools.text import log_lines
 
+V1_0_TRUTH = [TRUTH[case.case_id] for case in CASES]  # key evidence is defined for the v1.0 cases
+
 
 @pytest.fixture(scope="module")
 def scores():
@@ -22,9 +24,9 @@ def scores():
 
 
 def test_key_evidence_is_defined_for_every_case():
-    with_tests = [t for t in TRUTH.values() if t.expected_failing_tests]
+    with_tests = [t for t in V1_0_TRUTH if t.expected_failing_tests]
     assert len(with_tests) == 21
-    assert set(DECISIVE_LINES) == {t.case_id for t in TRUTH.values() if not t.expected_failing_tests}
+    assert set(DECISIVE_LINES) == {t.case_id for t in V1_0_TRUTH if not t.expected_failing_tests}
 
 
 def test_key_evidence_is_in_the_raw_log(case):

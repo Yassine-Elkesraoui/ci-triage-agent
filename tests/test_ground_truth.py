@@ -4,17 +4,21 @@ import ast
 from collections import Counter
 from pathlib import Path
 
-from conftest import CASES
+from conftest import ALL_CASES, HOLDOUT_CASES
 
 import ci_triage
+from ci_triage.replay import release_of
 
 SRC = Path(ci_triage.__file__).parent
 
 
 def test_every_case_has_ground_truth(truth):
-    assert set(truth) == {case.case_id for case in CASES}
-    assert Counter(t.category for t in truth.values()) == {
-        "real_regression": 10, "flaky": 10, "dependency": 10, "environment": 10, "timeout": 10, "build": 10,
+    assert set(truth) == {case.case_id for case in ALL_CASES}
+    per_release = {"1.0": 10, "1.1": 5}  # cases per category that each lab release added
+    releases = ["1.0"] + (["1.1"] if HOLDOUT_CASES else [])
+    assert Counter((release_of(t.case_id), t.category) for t in truth.values()) == {
+        (release, category): per_release[release] for release in releases
+        for category in ("real_regression", "flaky", "dependency", "environment", "timeout", "build")
     }
 
 

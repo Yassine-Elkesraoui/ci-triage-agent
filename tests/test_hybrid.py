@@ -125,14 +125,15 @@ RULES_RESULTS: dict[Mode, list[CaseResult]] = {}
 
 def _lab_rules(mode: Mode) -> list[CaseResult]:
     if mode not in RULES_RESULTS:
-        RULES_RESULTS[mode] = evaluate(RulesPredictor(), LAB, mode)  # offline replay, as a saved rules run
+        # offline replay, as a saved rules run; v1.0 cases only (the holdout is scored in B3)
+        RULES_RESULTS[mode] = evaluate(RulesPredictor(), LAB, mode, added_in="1.0")
     return RULES_RESULTS[mode]
 
 
 @pytest.mark.parametrize("mode", list(Mode))
 def test_every_v1_0_case_same_answer_saved_and_live(tmp_path, mode):
     mode = Mode(mode)
-    saved, _ = _saved_runs(tmp_path, mode, _lab_rules(mode), lab_cases(mode))
+    saved, _ = _saved_runs(tmp_path, mode, _lab_rules(mode), lab_cases(mode, "1.0"))
     assert sorted(saved) == sorted(case.case_id for case in CASES)
     decided = {"rules": 0, "agent_v2": 0}
     for case in CASES:

@@ -2,12 +2,15 @@
 
 import json
 
-from conftest import CASES, LAB, LAB_DIR, TRUTH
+from conftest import ALL_CASES, LAB, LAB_DIR, TRUTH
 
 from ci_triage._git import EMPTY_TREE
 from ci_triage.github_source import NotAvailable
-from ci_triage.replay import ReplaySource
+from ci_triage.replay import ReplaySource, release_of
 from ci_triage.replay.source import OUT_OF_SCOPE, diff_payload
+
+# Replay-only checks: they run on every case in the lab, the v1.1 holdout included (conftest).
+REPLAY_ALL_CASES = True
 
 EXTRA_RUN = 37651788145  # unlabelled first attempt at inj-039, belongs to no case
 
@@ -21,7 +24,7 @@ def _owned(case_id):
     return runs, commits
 
 
-OWNED = {case.case_id: _owned(case.case_id) for case in CASES}
+OWNED = {case.case_id: _owned(case.case_id) for case in ALL_CASES}
 
 
 def _refused(result):
@@ -62,12 +65,20 @@ def test_reachable_logs_are_the_cases_own(source, case):
 
 def test_baseline(source, case):
     runs = source.list_runs(limit=10_000)["workflow_runs"]
-    baseline = runs[-1]
-    assert baseline["head_sha"] == source.baseline_commit
+    on_baseline = [run for run in runs if run["head_sha"] == source.baseline_commit]
+    assert len(on_baseline) == 1  # exactly one run of the baseline commit is listed
+    baseline = on_baseline[0]
     assert baseline["conclusion"] == "success"
     assert source.baseline_commit == LAB.git.commit_header(case.injection_commit)[1][0]
-    assert all(run["head_sha"] != source.baseline_commit for run in runs[:-1])
-    assert isinstance(source.get_jobs(baseline["id"]), NotAvailable)  # the lab captured no jobs for baselines
+    if release_of(case.case_id) == "1.0":
+        assert baseline is runs[-1]  # v1.0: the oldest listed run
+    else:  # v1.1: older than the eval run; a same-commit run A (main moved back to the parent after it) is older
+        assert runs.index(baseline) == 1 and all(run["head_sha"] == case.eval_commit for run in runs[2:])
+    jobs = source.get_jobs(baseline["id"])
+    if release_of(case.case_id) == "1.0":
+        assert isinstance(jobs, NotAvailable)  # lab v1.0 captured no jobs for baselines
+    for job in [] if isinstance(jobs, NotAvailable) else jobs["jobs"]:  # v1.1: some, served as status, never logs
+        assert job["conclusion"] in ("success", "skipped") and isinstance(source.get_job_log(job["id"]), NotAvailable)
     commit = source.get_commit(source.baseline_commit)
     assert "files" not in commit and OUT_OF_SCOPE in commit["diff"]
     assert source.get_file("requirements.txt", source.baseline_commit)["type"] == "file"

@@ -4,7 +4,7 @@
 
 Needs the ``plot`` extra (``pip install -e ".[plot]"``) and the saved run output under results/
 (gitignored). Nothing is hard-coded but the run directory names. Each run's accuracy is its correct
-cases over the lab's cases. A case with no scored diagnosis (an api_error left in the record, or a
+cases over the lab's v1.0 cases (phase A). A case with no scored diagnosis (an api_error left in the record, or a
 missing line) counts as wrong, the rule the D6b report applied to inj-024. No model is called and no
 result file is written.
 """
@@ -98,7 +98,7 @@ def main() -> None:
     parser.add_argument("--results", type=Path, default=RESULTS_DIR)
     parser.add_argument("--out", type=Path, default=OUT)
     args = parser.parse_args()
-    case_ids = {case.case_id for case in load_cases(load_lab())}
+    case_ids = {case.case_id for case in load_cases(load_lab(), added_in="1.0")}
     scores = accuracies(args.results, case_ids)
     for label, (log_only, full) in scores.items():
         print(f"{label}: log-only {log_only}/{len(case_ids)}, full {full}/{len(case_ids)}")

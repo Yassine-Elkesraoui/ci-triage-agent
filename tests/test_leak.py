@@ -9,13 +9,16 @@ import json
 import re
 from functools import lru_cache
 
-from conftest import CASES, LAB, LAB_DIR
+from conftest import ALL_CASES, LAB, LAB_DIR, TRUTH
 from tooling import exercise_everything
 
 from ci_triage.github_source import NotAvailable
-from ci_triage.replay import ReplaySource
-from ci_triage.replay.redaction import LABEL_MARKERS
+from ci_triage.replay import ReplaySource, release_of
+from ci_triage.replay.redaction import LABEL_MARKERS, REDACTED
 from ci_triage.tools import TOOLS, Toolkit
+
+# Replay-only checks: they run on every case in the lab, the v1.1 holdout included (conftest).
+REPLAY_ALL_CASES = True
 
 DESCRIPTIONS = sorted(
     json.loads(path.read_text(encoding="utf-8"))["description"]
@@ -56,7 +59,7 @@ def _report(found):
 
 
 def test_forbidden_strings_cover_every_case():
-    assert len(DESCRIPTIONS) == 60
+    assert len(DESCRIPTIONS) == len(ALL_CASES)
 
 
 def everything_the_target_allows(source, case):
@@ -91,7 +94,7 @@ def test_no_label_leaks(source, case):
 def test_every_visible_file_is_clean():
     """get_file on every file in every eval commit's tree (each distinct blob once)."""
     seen, outputs = set(), []
-    for case in CASES:
+    for case in ALL_CASES:
         source = ReplaySource(case, LAB)
         for record in filter(None, LAB.git.text("ls-tree", "-r", "-z", case.eval_commit).split("\0")):
             meta, path = record.split("\t", 1)
@@ -108,7 +111,11 @@ def test_every_visible_file_is_clean():
 def test_redaction_is_load_bearing(case):
     """The raw lab data does leak, and the detector sees it, so the tests above are not passing vacuously."""
     raw_run = LAB.run(case.eval_run_id)
-    assert LABEL_MARKERS.search(raw_run["display_title"])
+    if release_of(case.case_id) == "1.0":
+        assert LABEL_MARKERS.search(raw_run["display_title"])
+    else:  # v1.1 subjects carry no case marker, but name the changed file; the replay must not serve them
+        assert raw_run["display_title"] == f"Update {TRUTH[case.case_id].target_file}"
+        assert ReplaySource(case, LAB).get_run(case.eval_run_id)["display_title"] == REDACTED
     found = {needle.lower() for _, needle, _ in leaks([("raw run", raw_run)])}
     assert {"yassine-elkesraoui", "ci-triage-lab"} <= found
     raw_log = LAB.log_text(next(iter(j for j in LAB.log_paths if LAB.run_of_job[j] == case.eval_run_id)))
