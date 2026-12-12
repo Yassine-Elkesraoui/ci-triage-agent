@@ -197,3 +197,29 @@ captured for this run". This follows the sealed design, which serves a baseline 
 logs)", and no log is served in any case. Jobs are served in 4 holdout cases per category, so their
 presence says nothing about the label (`test_baseline_jobs_are_served_alike_in_every_category`). It is a
 condition difference between v1.0 and the holdout, reported here and with the B3 results. No action.
+
+**K2. Ollama server 0.40.21 for B3; phase A's agent runs used 0.40.16.** The sealed plan fixes the models
+(`qwen3.5:4b`, section 2, "Unchanged: models, ...") but not the Ollama server version. The weights digest is
+the same as in phase A (`d8b0f5e9760c`). The server log reads "Listening on 127.0.0.1:11434 (version 0.40.21)"
+on 2026-12-12, before any B3 run. All six B3 Ollama runs (one-call v2, agent v1, agent v2, both modes) use
+0.40.21, so P2 and P4 compare runs made on one server version. A comparison with phase A's Ollama figures
+crosses server versions: D6a ran on 0.40.14 or 0.40.15 and D6b on 0.40.16 (`reports/d7-summary.md`,
+limitation 8). The server parses the model's tool calls and applies its chat template, so the version can affect
+output as well as latency. No action beyond keeping 0.40.21 for all six runs and checking it in every record.
+
+Automatic updates. The Ollama app's automatic updates were on during phase A: the server moved from 0.40.14 to
+0.40.16 over D6a and D6b (`reports/d7-summary.md`, limitation 8). They stayed on after it. On 2026-12-07 the app
+ran a staged installer silently at start (`app-5.log`: "starting upgrade"; `upgrade.log`: "Installation process
+succeeded"), from 0.40.19 to 0.40.21. On 2026-12-12 at 18:00 UTC it downloaded 0.40.22
+(`%LOCALAPPDATA%\Ollama\updates_v2\3039692b...\OllamaSetup.exe`). It was not installed: the app's next launch,
+at 18:27 UTC, found the running instance and exited.
+
+Also on 2026-12-12, before any B3 run, automatic updates were turned off in the Ollama app's settings, and the
+staged 0.40.22 installer was moved out of `updates_v2`, outside `%LOCALAPPDATA%\Ollama`. Checked read-only
+afterwards:
+- `auto_update_enabled = 0` in the app's settings store (`%LOCALAPPDATA%\Ollama\db.sqlite`, table `settings`);
+- no `OllamaSetup*.exe` anywhere under `%LOCALAPPDATA%\Ollama`;
+- `GET /api/version` returns `0.40.21`, and the server has not restarted since 16:56 UTC.
+
+The app's hourly update check still runs: it logged "New update available" for 0.40.22 at 18:56 UTC, with no
+download after it. The server version is read before and after every Ollama run, and every record stores it.
