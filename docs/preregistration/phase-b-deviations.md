@@ -127,6 +127,67 @@ cases outside the selected set: before this change it would have silently droppe
 pinned, an unqualified run would otherwise have covered all 90 cases. The change touches no predictor,
 config or prompt.
 
+## D2 (v3). Unresolved errors: how they are scored and tested
+
+**Date:** 2026-12-12, before B3. An analysis clarification, decided before any B3 run. One part of it (rule 2,
+resuming infrastructure errors past two passes) changes a sealed rule, so under section 4 it is v3.
+
+**Blind.** No phase-B predictor had run on any holdout case. No B3 output existed (`results/b3-holdout/` was
+absent), and no LLM had been called since 2026-11-19 (the call ledger's last day). The analysis script
+(`scripts/b3_analysis.py`) had been tested on synthetic runs only.
+
+### What the sealed plan says, and what it leaves open
+
+Section 3, "Scoring": "An api_error is re-run with `--resume` at most twice. If it persists, it is diagnosed as in
+D6b: if the cause is model output the server cannot parse, the case counts as invalid_output; otherwise the run
+is reported on n − k cases, plus a conservative 30-case figure counting those cases as wrong." It does not say
+which of the two figures a primary test is decided on, or whether an infrastructure failure may use up both
+passes.
+
+### The rule
+
+1. **Model-output errors count as wrong, on all 30 cases, as in phase A. That is the primary test.** A
+   model-output error is caused by the model's own output, deterministically: the same error on every attempt
+   the sealed rules allow (the retries of each call, in the run and in its two `--resume` passes). Phase A's
+   Ollama tool-call parse error (D6b, inj-024) is the example. Such a case counts as invalid_output, and the
+   report lists it with its evidence (the records' `attempt_errors`, and for Ollama the server log). Agent v2
+   already turns a tool call the server cannot parse into an error turn, then invalid_output (change d), so this
+   rule matters mostly for one-call v2 and agent v1.
+2. **Infrastructure errors are never scored.** Network failures, quota, timeouts and transient server errors:
+   the case is resumed with `--resume` until it succeeds, with no limit of two passes. If one is still unresolved
+   at the end of B3, a test that uses that run is significant only if it gives p < 0.0125 both over the cases
+   both runs scored (n − k) and over all 30 with the error counted as wrong. The report says so for that test.
+   An api_error not classified under rule 1 is treated as this kind.
+3. **The complete-case version is always reported next to the primary one.** It uses only the cases with no
+   api_error of either kind in either run. It never decides a test. With no api_error, it is the same 30 cases.
+
+### What changes from the sealed text
+
+- "At most twice" still holds for model-output errors: the two passes are what show the error is deterministic.
+  For infrastructure errors it no longer holds (rule 2). This is the v3 part.
+- The sealed n − k figure and the conservative 30-case figure are both still computed, for unresolved
+  infrastructure errors. What is new is that a test needs both to reach p < 0.0125.
+- Rule 3 adds a reported figure. It decides nothing.
+- Unchanged: the 4 primary tests, their pairs, the exact two-sided McNemar test, log-only mode,
+  alpha = 0.0125, and "invalid_output counts as wrong".
+
+### Why
+
+An infrastructure failure says nothing about a predictor. Counting it as wrong would let an outage or a quota
+decide a primary test, and capping the passes at two would make that more likely. A model-output error is the
+predictor's own failure, and phase A scored it as wrong. The same scoring keeps the two phases comparable.
+
+### What changed
+
+`scripts/b3_analysis.py` and `tests/test_b3_analysis.py`, both new. The analysis takes each model-output error as
+`--model-output-error RUN:CASE`. It computes the primary tests by rules 1 to 3 and prints which versions decide
+and which are reported only. No predictor, config, prompt, runner or grader changed.
+
+**One case the runner cannot keep apart, if it happens.** `--resume` re-runs every api_error case in a run. A run
+might hold a model-output error after its two passes and also an infrastructure error that needs more. Then a
+further pass would run the model-output case again too. If that happens, it is stopped and recorded as a
+deviation before that pass.
+
 ## Known condition differences (no action)
 
 **K1. Baseline jobs: served in 24 holdout cases, none in v1.0.** Lab v1.1 snapshotted the jobs of every run
