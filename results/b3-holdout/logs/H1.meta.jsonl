@@ -1,0 +1,1 @@
+{"id": "H1", "args": ["C:/Users/Pitbull/AppData/Local/Temp/claude/s/001680809356/scratchpad/audit_open.py", "ci_triage.evaluation.hybrid_run", "--backend", "gemini", "--mode", "log-only", "--out", "results/b3-holdout"], "start": "2026-12-14T22:23:48Z", "end": "2026-12-14T22:23:49Z", "exit": 0, "seconds": 1.1}

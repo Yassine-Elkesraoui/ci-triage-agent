@@ -1,0 +1,9 @@
+### 2026-12-14T22:23:50Z START C:/Users/Pitbull/AppData/Local/Temp/claude/s/001680809356/scratchpad/audit_open.py ci_triage.evaluation.hybrid_run --backend gemini --mode full --out results/b3-holdout
+wrote results\b3-holdout\hybrid_v1-gemini
+--- audit: data files opened (path, modes)
+  results\b3-holdout\agent_v2-gemini\cases.jsonl  ['r']
+  results\b3-holdout\hybrid_v1-gemini\cases.jsonl  ['w']
+  results\b3-holdout\hybrid_v1-gemini\summary.md  ['w']
+  results\b3-holdout\rules\cases.jsonl  ['r']
+--- audit: files under lab/ opened: False (0); label-like paths opened: False (0); socket connects: 0
+### 2026-12-14T22:23:51Z END exit=0

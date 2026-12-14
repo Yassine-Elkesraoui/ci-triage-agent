@@ -1,0 +1,9 @@
+### 2026-12-14T22:23:51Z START C:/Users/Pitbull/AppData/Local/Temp/claude/s/001680809356/scratchpad/audit_open.py ci_triage.evaluation.hybrid_run --backend ollama --mode full --out results/b3-holdout
+wrote results\b3-holdout\hybrid_v1-ollama
+--- audit: data files opened (path, modes)
+  results\b3-holdout\agent_v2-ollama\cases.jsonl  ['r']
+  results\b3-holdout\hybrid_v1-ollama\cases.jsonl  ['w']
+  results\b3-holdout\hybrid_v1-ollama\summary.md  ['w']
+  results\b3-holdout\rules\cases.jsonl  ['r']
+--- audit: files under lab/ opened: False (0); label-like paths opened: False (0); socket connects: 0
+### 2026-12-14T22:23:52Z END exit=0
