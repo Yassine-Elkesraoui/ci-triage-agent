@@ -1,0 +1,1 @@
+{"id": "G3", "args": ["-m", "ci_triage.evaluation.llm_run", "--config", "configs/one_call_v2.toml", "--backend", "gemini", "--cases", "holdout", "--mode", "log-only", "--out", "results/b3-holdout"], "start": "2026-12-12T20:24:27Z", "end": "2026-12-12T20:27:30Z", "exit": 0, "seconds": 182.8}

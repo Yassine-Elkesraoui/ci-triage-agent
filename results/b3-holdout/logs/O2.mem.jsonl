@@ -1,0 +1,32 @@
+{"id": "O2", "time": "2026-12-12T21:51:39Z", "case": "(start)", "avail_mb": 15552, "total_mb": 24219, "runner_ws_mb": {}, "action": null}
+{"id": "O2", "time": "2026-12-12T21:55:02Z", "case": "inj-061", "avail_mb": 10024, "total_mb": 24219, "runner_ws_mb": {"4764": 4959}, "action": null}
+{"id": "O2", "time": "2026-12-12T21:59:52Z", "case": "inj-062", "avail_mb": 8353, "total_mb": 24219, "runner_ws_mb": {"4764": 6565}, "action": null}
+{"id": "O2", "time": "2026-12-12T22:02:43Z", "case": "inj-063", "avail_mb": 6630, "total_mb": 24219, "runner_ws_mb": {"4764": 7999}, "action": null}
+{"id": "O2", "time": "2026-12-12T22:05:52Z", "case": "inj-064", "avail_mb": 6547, "total_mb": 24219, "runner_ws_mb": {"4764": 9172}, "action": null}
+{"id": "O2", "time": "2026-12-12T22:08:56Z", "case": "inj-065", "avail_mb": 6359, "total_mb": 24219, "runner_ws_mb": {"4764": 9559}, "action": null}
+{"id": "O2", "time": "2026-12-12T22:12:09Z", "case": "inj-066", "avail_mb": 6046, "total_mb": 24219, "runner_ws_mb": {"4764": 9865}, "action": null}
+{"id": "O2", "time": "2026-12-12T22:14:39Z", "case": "inj-067", "avail_mb": 5709, "total_mb": 24219, "runner_ws_mb": {"4764": 10308}, "action": null}
+{"id": "O2", "time": "2026-12-12T22:18:55Z", "case": "inj-068", "avail_mb": 4357, "total_mb": 24219, "runner_ws_mb": {"4764": 11679}, "action": null}
+{"id": "O2", "time": "2026-12-12T22:52:18Z", "case": "(start)", "avail_mb": 15844, "total_mb": 24219, "runner_ws_mb": {}, "action": null}
+{"id": "O2", "time": "2026-12-12T22:55:02Z", "case": "inj-069", "avail_mb": 10812, "total_mb": 24219, "runner_ws_mb": {"9932": 5056}, "action": null}
+{"id": "O2", "time": "2026-12-12T22:57:07Z", "case": "inj-070", "avail_mb": 11068, "total_mb": 24219, "runner_ws_mb": {"9932": 4891}, "action": null}
+{"id": "O2", "time": "2026-12-12T23:11:00Z", "case": "inj-071", "avail_mb": 9161, "total_mb": 24219, "runner_ws_mb": {"9932": 6786}, "action": null}
+{"id": "O2", "time": "2026-12-12T23:18:11Z", "case": "inj-072", "avail_mb": 7442, "total_mb": 24219, "runner_ws_mb": {"9932": 8644}, "action": null}
+{"id": "O2", "time": "2026-12-12T23:20:13Z", "case": "inj-073", "avail_mb": 6093, "total_mb": 24219, "runner_ws_mb": {"9932": 9985}, "action": null}
+{"id": "O2", "time": "2026-12-12T23:23:19Z", "case": "inj-074", "avail_mb": 5572, "total_mb": 24219, "runner_ws_mb": {"9932": 10578}, "action": null}
+{"id": "O2", "time": "2026-12-12T23:26:10Z", "case": "inj-075", "avail_mb": 4823, "total_mb": 24219, "runner_ws_mb": {"9932": 11318}, "action": null}
+{"id": "O2", "time": "2026-12-12T23:29:43Z", "case": "inj-076", "avail_mb": 4162, "total_mb": 24219, "runner_ws_mb": {"9932": 12131}, "action": null}
+{"id": "O2", "time": "2026-12-12T23:31:42Z", "case": "inj-077", "avail_mb": 4727, "total_mb": 24219, "runner_ws_mb": {"9932": 11538}, "action": null}
+{"id": "O2", "time": "2026-12-12T23:34:36Z", "case": "inj-078", "avail_mb": 4375, "total_mb": 24219, "runner_ws_mb": {"9932": 11888}, "action": null}
+{"id": "O2", "time": "2026-12-12T23:37:57Z", "case": "inj-079", "avail_mb": 4296, "total_mb": 24219, "runner_ws_mb": {"9932": 11903}, "action": null}
+{"id": "O2", "time": "2026-12-12T23:40:00Z", "case": "inj-080", "avail_mb": 4798, "total_mb": 24219, "runner_ws_mb": {"9932": 11408}, "action": null}
+{"id": "O2", "time": "2026-12-12T23:42:45Z", "case": "inj-081", "avail_mb": 4418, "total_mb": 24219, "runner_ws_mb": {"9932": 11786}, "action": null}
+{"id": "O2", "time": "2026-12-12T23:46:11Z", "case": "inj-082", "avail_mb": 3741, "total_mb": 24219, "runner_ws_mb": {"9932": 12467}, "action": null}
+{"id": "O2", "time": "2026-12-12T23:50:44Z", "case": "inj-083", "avail_mb": 4086, "total_mb": 24219, "runner_ws_mb": {"9932": 12131}, "action": null}
+{"id": "O2", "time": "2026-12-12T23:54:09Z", "case": "inj-084", "avail_mb": 4100, "total_mb": 24219, "runner_ws_mb": {"9932": 12110}, "action": null}
+{"id": "O2", "time": "2026-12-12T23:57:27Z", "case": "inj-085", "avail_mb": 4244, "total_mb": 24219, "runner_ws_mb": {"9932": 11867}, "action": null}
+{"id": "O2", "time": "2026-12-12T23:58:50Z", "case": "inj-086", "avail_mb": 3996, "total_mb": 24219, "runner_ws_mb": {"9932": 12194}, "action": null}
+{"id": "O2", "time": "2026-12-13T00:00:53Z", "case": "inj-087", "avail_mb": 3760, "total_mb": 24219, "runner_ws_mb": {"9932": 12422}, "action": null}
+{"id": "O2", "time": "2026-12-13T00:02:47Z", "case": "inj-088", "avail_mb": 4364, "total_mb": 24219, "runner_ws_mb": {"9932": 11815}, "action": null}
+{"id": "O2", "time": "2026-12-13T00:04:56Z", "case": "inj-089", "avail_mb": 3892, "total_mb": 24219, "runner_ws_mb": {"9932": 12284}, "action": null}
+{"id": "O2", "time": "2026-12-13T00:07:07Z", "case": "inj-090", "avail_mb": 4193, "total_mb": 24219, "runner_ws_mb": {"9932": 11970}, "action": null}

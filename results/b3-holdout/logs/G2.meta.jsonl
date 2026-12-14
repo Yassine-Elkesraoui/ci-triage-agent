@@ -1,0 +1,1 @@
+{"id": "G2", "args": ["-m", "ci_triage.evaluation.agent_run", "--config", "configs/agent_v1.toml", "--backend", "gemini", "--cases", "holdout", "--mode", "log-only", "--out", "results/b3-holdout"], "start": "2026-12-12T20:12:12Z", "end": "2026-12-12T20:24:17Z", "exit": 0, "seconds": 724.9}

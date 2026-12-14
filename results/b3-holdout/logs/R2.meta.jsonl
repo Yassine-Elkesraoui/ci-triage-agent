@@ -1,0 +1,1 @@
+{"id": "R2", "args": ["-m", "ci_triage.evaluation.run", "--predictor", "rules", "--cases", "holdout", "--mode", "full", "--out", "results/b3-holdout"], "start": "2026-12-12T19:57:50Z", "end": "2026-12-12T19:58:18Z", "exit": 0, "seconds": 28.7}

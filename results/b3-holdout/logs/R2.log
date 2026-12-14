@@ -1,0 +1,3 @@
+### 2026-12-12T19:57:50Z START -m ci_triage.evaluation.run --predictor rules --cases holdout --mode full --out results/b3-holdout
+rules: 30/30 correct, macro-F1 1.000; wrote results\b3-holdout\rules
+### 2026-12-12T19:58:18Z END exit=0

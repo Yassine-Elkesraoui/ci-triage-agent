@@ -1,0 +1,1 @@
+{"id": "O4", "args": ["C:/Users/Pitbull/AppData/Local/Temp/claude/s/922751624669/scratchpad/b3_memwatch.py", "O4", "ci_triage.evaluation.agent_run", "--config", "configs/agent_v2.toml", "--backend", "ollama", "--cases", "holdout", "--mode", "full", "--out", "results/b3-holdout"], "start": "2026-12-14T18:57:35Z", "end": "2026-12-14T19:44:47Z", "exit": 0, "seconds": 2832.5}
