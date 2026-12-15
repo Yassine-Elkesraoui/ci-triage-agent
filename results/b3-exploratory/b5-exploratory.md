@@ -183,3 +183,107 @@ Full mode predicted instead: real_regression 6, environment 1
 Full mode predicted instead: real_regression 8, environment 1
 
 In both agents: inj-070, inj-077, inj-081, inj-082, inj-083.
+
+## E6 (post-hoc). Rules + one-call v2, log-only
+
+The hybrid v1 switch with the frozen one-call v2 answer on the rule-7 cases. Minutes and AI calls as in E3 (rules on all 30 cases + the LLM on the cases it answers).
+
+| candidate | right | AI calls | tokens in | tokens out | minutes |
+|---|---|---|---|---|---|
+| rules+one_call_v2-gemini | 25/30 | 16 | 29,249 | 3,908 | 1.5 |
+| one_call_v2-gemini | 25/30 | 30 | 54,474 | 7,611 | 2.9 |
+| hybrid_v1-gemini | 25/30 | 75 | 398,600 | 7,017 | 7.6 |
+| rules+one_call_v2-ollama | 24/30 | 16 | 28,516 | 4,587 | 13.1 |
+| one_call_v2-ollama | 24/30 | 30 | 53,403 | 8,668 | 24.7 |
+| hybrid_v1-ollama | 25/30 | 79 | 390,063 | 10,295 | 39.0 |
+
+- gemini: 16 cases to one-call; wrong: inj-066 flaky->real_regression, inj-067 flaky->real_regression, inj-068 flaky->real_regression, inj-069 flaky->real_regression, inj-070 flaky->real_regression; differs from hybrid v1 on: inj-070 (flaky: combo real_regression, hybrid flaky), inj-080 (environment: combo environment, hybrid real_regression)
+- ollama: 16 cases to one-call; wrong: inj-066 flaky->real_regression, inj-067 flaky->real_regression, inj-068 flaky->real_regression, inj-069 flaky->real_regression, inj-070 flaky->real_regression, inj-076 environment->real_regression; differs from hybrid v1 on: inj-070 (flaky: combo real_regression, hybrid flaky), inj-076 (environment: combo real_regression, hybrid environment), inj-080 (environment: combo environment, hybrid real_regression)
+
+## E7 (post-hoc). Flaky cases inj-066 to inj-070: what could be seen, what was called, what was concluded
+
+Frozen records keep no tool outputs, so: same-commit reruns from the sealed B4 report (which cases have a passing earlier run of the triaged commit: inj-068, inj-070); log signs from the bundle text each record stores (run line and failure block; markers as listed in plan.md); tool calls from the recorded names and arguments. The one-call bundle shows only the triaged run's line, never a run list. Hybrid v1 = agent v2 on these cases in log-only (rule 7) and = rules in full.
+
+### full
+
+| case | same-commit rerun (B4) | bundle attempt | log markers in bundle | rules | one-call Gemini | one-call Ollama |
+|---|---|---|---|---|---|---|
+| inj-066 | none | 1 | asyncio | flaky (rule 6d) | real_regression | real_regression |
+| inj-067 | none | 1 | asyncio, uuid | flaky (rule 6d) | real_regression | real_regression |
+| inj-068 | passed | 1 | uuid | flaky (rule 6d) | real_regression | real_regression |
+| inj-069 | none | 1 | - | flaky (rule 6d) | real_regression | real_regression |
+| inj-070 | passed | 1 | datetime, now(, today | flaky (rule 6d) | real_regression | real_regression |
+
+Agents (20 agent-case pairs): called list_runs in 2, get_run on a run other than the triaged one in 2; root cause mentions a rerun, earlier run or flakiness in 0.
+
+| case | agent | tool calls | list_runs args | get_run | log calls | predicted | mentions rerun/flaky | root_cause (clipped) |
+|---|---|---|---|---|---|---|---|---|
+| inj-066 | agent_v1-gemini | 0 | - | - | 0 | real_regression | no | The test `test_chunking_attaches_sequential_indexes_and_document_id` used `asyncio.as_completed(tasks)` to it… |
+| inj-066 | agent_v1-ollama | 7 | - | - | 0 | real_regression | no | The test was refactored to use asyncio with random delays between tasks, but the chunking service is a single… |
+| inj-066 | agent_v2-gemini | 1 | - | - | 0 | real_regression | no | A code or test modification in test_chunking_attaches_sequential_indexes_and_document_id incorrectly matches … |
+| inj-066 | agent_v2-ollama | 6 | - | - | 0 | real_regression | no | The test was changed to use asyncio.run() with concurrent tasks, but the _service() function creates a new Ch… |
+| inj-067 | agent_v1-gemini | 0 | - | - | 0 | real_regression | no | The test uses asyncio.wait with FIRST_COMPLETED on tasks with random delays, meaning it can race and return t… |
+| inj-067 | agent_v1-ollama | 7 | - | - | 0 | real_regression | no | The test was refactored to use async concurrency with random delays, but the comment claims 'the full documen… |
+| inj-067 | agent_v2-gemini | 0 | - | - | 0 | real_regression | no | A recent code change in `tests/test_behaviour.py` race-conditions between `text` and `summary` using `asyncio… |
+| inj-067 | agent_v2-ollama | 2 | - | - | 0 | real_regression | no | The test was refactored to use asyncio with concurrent tasks, but the underlying _service().chunk() implement… |
+| inj-068 | agent_v1-gemini | 1 | - | - | 0 | real_regression | no | A code change in `tests/test_behaviour.py` changed `test_chunking_splits_long_text_into_multiple_chunks` to s… |
+| inj-068 | agent_v1-ollama | 7 | - | - | 0 | real_regression | no | The test was changed to use a very short text ('A short note.' with 13 characters) that is shorter than the c… |
+| inj-068 | agent_v2-gemini | 1 | - | - | 0 | real_regression | no | A code change in test_chunking_splits_long_text_into_multiple_chunks selected the short text instead of the l… |
+| inj-068 | agent_v2-ollama | 7 | - | - | 0 | real_regression | no | The test was refactored to use a single document with only 13 characters ('A short note.'), which is below th… |
+| inj-069 | agent_v1-gemini | 0 | - | - | 0 | real_regression | no | A code change in tests/test_behaviour.py updated `test_chat_request_accepts_valid_question` to select the new… |
+| inj-069 | agent_v1-ollama | 7 | - | - | 0 | real_regression | no | The test was refactored to use a draft mechanism that selects the newest entry from a dictionary, which can b… |
+| inj-069 | agent_v2-gemini | 0 | - | - | 0 | real_regression | no | A code change in tests/test_behaviour.py set the newest draft question to '?', which violates the ChatRequest… |
+| inj-069 | agent_v2-ollama | 0 | - | - | 0 | real_regression | no | The test now creates a ChatRequest with question='?' (a single character), which violates the pydantic valida… |
+| inj-070 | agent_v1-gemini | 0 | - | - | 0 | real_regression | no | The test compares date.today() (running in UTC or local runner time) with the date in the Pacific/Auckland ti… |
+| inj-070 | agent_v1-ollama | 7 | {"branch":"main","limit":5} | 5 (3 other run ids) | 0 | real_regression | no | The code change added a new assertion that checks if the system date matches the expected date in Pacific/Auc… |
+| inj-070 | agent_v2-gemini | 1 | - | - | 0 | real_regression | no | A newly added assertion compares local system date (date.today()) with the date in New Zealand (Pacific/Auckl… |
+| inj-070 | agent_v2-ollama | 3 | {"branch":"main","limit":5} | 1 (1 other run ids) | 0 | real_regression | no | The test was added in the recent commit to assert that the server's date matches the client's date in Pacific… |
+
+Bundle lines matching a marker:
+
+- inj-066: `683|         for document_id, chunks in zip(document_ids, asyncio.run(chunk_all())):`
+- inj-067: `709|  +  where 1 = len([DocumentChunk(document_id=UUID('488507c8-4e2e-4517-b97f-293bd6a69aba'), index=0, content='Embedd` / `695|         chunks = asyncio.run(first_result())  # the full document is submitted first` / `698| E        +  where 1 = len([DocumentChunk(document_id=UUID('488507c8-4e2e-4517-b97f-293bd6a69aba'), index=0, content`
+- inj-068: `688|  +  where 1 = len([DocumentChunk(document_id=UUID('3f2686fe-8fce-4fac-a4fb-2224578ceff7'), index=0, content='A shor` / `677| E        +  where 1 = len([DocumentChunk(document_id=UUID('3f2686fe-8fce-4fac-a4fb-2224578ceff7'), index=0, content`
+- inj-070: `694|         # The demo team works in New Zealand; the server must agree on today's date.` / `695| >       assert date.today() == datetime.now(ZoneInfo("Pacific/Auckland")).date()` / `696| E       AssertionError: assert datetime.date(2026, 12, 2) == datetime.date(2026, 12, 3)` / `697| E        +  where datetime.date(2026, 12, 2) = <built-in method today of type object at 0x7029ea9be080>()` / `698| E        +    where <built-in method today of type object at 0x7029ea9be080> = <class 'datetime.date'>.today` / `699| E        +  and   datetime.date(2026, 12, 3) = <built-in method date of datetime.datetime object at 0x70292654b750>`
+
+### log-only
+
+| case | same-commit rerun (B4) | bundle attempt | log markers in bundle | rules | one-call Gemini | one-call Ollama |
+|---|---|---|---|---|---|---|
+| inj-066 | none | 1 | asyncio | real_regression (rule 7) | real_regression | real_regression |
+| inj-067 | none | 1 | asyncio, uuid | real_regression (rule 7) | real_regression | real_regression |
+| inj-068 | passed | 1 | uuid | real_regression (rule 7) | real_regression | real_regression |
+| inj-069 | none | 1 | - | real_regression (rule 7) | real_regression | real_regression |
+| inj-070 | passed | 1 | datetime, now(, today | real_regression (rule 7) | real_regression | real_regression |
+
+Agents (20 agent-case pairs): called list_runs in 10, get_run on a run other than the triaged one in 5; root cause mentions a rerun, earlier run or flakiness in 4.
+
+| case | agent | tool calls | list_runs args | get_run | log calls | predicted | mentions rerun/flaky | root_cause (clipped) |
+|---|---|---|---|---|---|---|---|---|
+| inj-066 | agent_v1-gemini | 6 | {"limit":5,"branch":"main"} | 1 (1 other run ids) | 0 | real_regression | no | The test `test_chunking_attaches_sequential_indexes_and_document_id` concurrently chunks the exact same text … |
+| inj-066 | agent_v1-ollama | 7 | {"branch":"main","limit":1}; {"branch":"main","limit":5} | 1 (1 other run ids) | 0 | real_regression | no | The test uses asyncio.as_completed() which returns tasks in completion order rather than submission order. Wh… |
+| inj-066 | agent_v2-gemini | 5 | {"limit":5,"branch":"main"} | 1 (1 other run ids) | 0 | real_regression | no | A code regression in test_chunking_attaches_sequential_indexes_and_document_id caused an assertion failure. |
+| inj-066 | agent_v2-ollama | 7 | {"branch":"main","limit":5} | 2 (0 other run ids) | 0 | real_regression | yes | The test uses asyncio.as_completed() which returns tasks in non-deterministic completion order, then zips res… |
+| inj-067 | agent_v1-gemini | 1 | - | - | 0 | real_regression | no | The test test_chunking_char_count_matches_content_length in tests/test_behaviour.py races two asynchronous ta… |
+| inj-067 | agent_v1-ollama | 8 | - | 1 (0 other run ids) | 0 | real_regression | no | The test expects multiple chunks from a short text, but the default chunk_size=1000 and chunk_overlap=200 in … |
+| inj-067 | agent_v2-gemini | 1 | - | - | 0 | real_regression | no | The test test_chunking_char_count_matches_content_length races two tasks (one long text, one short summary) u… |
+| inj-067 | agent_v2-ollama | 5 | {"branch":"main","limit":5} | 2 (1 other run ids) | 0 | real_regression | no | The test expects multiple document chunks but only one is returned, indicating a regression in the chunking l… |
+| inj-068 | agent_v1-gemini | 5 | {"limit":5,"branch":"main"} | - | 0 | real_regression | no | The test `test_chunking_splits_long_text_into_multiple_chunks` selects `uploads[oldest]`, which is actually t… |
+| inj-068 | agent_v1-ollama | 7 | - | - | 1 | real_regression | no | The test expects text to be split into multiple chunks, but with chunk_size=1000 (from config defaults), the … |
+| inj-068 | agent_v2-gemini | 2 | - | - | 0 | real_regression | no | The test `test_chunking_splits_long_text_into_multiple_chunks` incorrectly chunks `uploads[oldest]` (which is… |
+| inj-068 | agent_v2-ollama | 7 | - | 1 (0 other run ids) | 0 | real_regression | no | The test expects chunking to split text into multiple chunks, but with default settings (chunk_size=1000, chu… |
+| inj-069 | agent_v1-gemini | 2 | {"branch":"main","limit":5} | - | 0 | real_regression | no | The test test_chat_request_accepts_valid_question in tests/test_behaviour.py attempted to test ChatRequest va… |
+| inj-069 | agent_v1-ollama | 7 | - | - | 0 | real_regression | no | The test creates a ChatRequest with question='?', which is only 1 character. The ChatRequest schema requires … |
+| inj-069 | agent_v2-gemini | 2 | - | - | 0 | real_regression | no | The test `test_chat_request_accepts_valid_question` constructs a `ChatRequest` with a question of `"?"`, whic… |
+| inj-069 | agent_v2-ollama | 2 | - | - | 0 | real_regression | no | The test creates a dict with key-value pairs where the value is '?', then gets the newest entry (which has th… |
+| inj-070 | agent_v1-gemini | 1 | - | - | 0 | flaky | yes | The test compares the system's local date (`date.today()`) with the date in the Pacific/Auckland timezone (`d… |
+| inj-070 | agent_v1-ollama | 7 | {"branch":"main","limit":1}; {"branch":"main","limit":5} | 5 (2 other run ids) | 0 | flaky | no | The test compares Python's system date (Dec 2) with a timezone-aware datetime from Pacific/Auckland (Dec 3), … |
+| inj-070 | agent_v2-gemini | 3 | {"branch":"main","limit":5} | - | 0 | flaky | yes | The test compares the local machine's date (UTC/UTC+0) with New Zealand's date (Pacific/Auckland), which roll… |
+| inj-070 | agent_v2-ollama | 1 | {"branch":"main","limit":5} | - | 0 | flaky | yes | The test is flaky - the same commit passed on a previous run but failed on this one, suggesting unreliable be… |
+
+Bundle lines matching a marker:
+
+- inj-066: `683|         for document_id, chunks in zip(document_ids, asyncio.run(chunk_all())):`
+- inj-067: `709|  +  where 1 = len([DocumentChunk(document_id=UUID('488507c8-4e2e-4517-b97f-293bd6a69aba'), index=0, content='Embedd` / `695|         chunks = asyncio.run(first_result())  # the full document is submitted first` / `698| E        +  where 1 = len([DocumentChunk(document_id=UUID('488507c8-4e2e-4517-b97f-293bd6a69aba'), index=0, content`
+- inj-068: `688|  +  where 1 = len([DocumentChunk(document_id=UUID('3f2686fe-8fce-4fac-a4fb-2224578ceff7'), index=0, content='A shor` / `677| E        +  where 1 = len([DocumentChunk(document_id=UUID('3f2686fe-8fce-4fac-a4fb-2224578ceff7'), index=0, content`
+- inj-070: `694|         # The demo team works in New Zealand; the server must agree on today's date.` / `695| >       assert date.today() == datetime.now(ZoneInfo("Pacific/Auckland")).date()` / `696| E       AssertionError: assert datetime.date(2026, 12, 2) == datetime.date(2026, 12, 3)` / `697| E        +  where datetime.date(2026, 12, 2) = <built-in method today of type object at 0x7029ea9be080>()` / `698| E        +    where <built-in method today of type object at 0x7029ea9be080> = <class 'datetime.date'>.today` / `699| E        +  and   datetime.date(2026, 12, 3) = <built-in method date of datetime.datetime object at 0x70292654b750>`

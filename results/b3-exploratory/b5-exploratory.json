@@ -1338,5 +1338,1081 @@
    "inj-082",
    "inj-083"
   ]
+ },
+ "E6": {
+  "gemini": {
+   "right": 25,
+   "to_one_call": 16,
+   "cost": {
+    "cases": 16,
+    "ai_calls": 16,
+    "attempts": 16,
+    "tokens_in": 29249,
+    "tokens_in_missing": 0,
+    "tokens_out": 3908,
+    "tokens_out_missing": 0,
+    "thinking": 0,
+    "thinking_missing": 16,
+    "minutes": 1.5005725366667018,
+    "min_per_case": 0.09206561781250003
+   },
+   "differs_from_hybrid": [
+    {
+     "case_id": "inj-070",
+     "true": "flaky",
+     "combo": "real_regression",
+     "hybrid": "flaky",
+     "combo_correct": false,
+     "hybrid_correct": true
+    },
+    {
+     "case_id": "inj-080",
+     "true": "environment",
+     "combo": "environment",
+     "hybrid": "real_regression",
+     "combo_correct": true,
+     "hybrid_correct": false
+    }
+   ],
+   "wrong": [
+    "inj-066 flaky->real_regression",
+    "inj-067 flaky->real_regression",
+    "inj-068 flaky->real_regression",
+    "inj-069 flaky->real_regression",
+    "inj-070 flaky->real_regression"
+   ]
+  },
+  "ollama": {
+   "right": 24,
+   "to_one_call": 16,
+   "cost": {
+    "cases": 16,
+    "ai_calls": 16,
+    "attempts": 16,
+    "tokens_in": 28516,
+    "tokens_in_missing": 0,
+    "tokens_out": 4587,
+    "tokens_out_missing": 0,
+    "thinking": 0,
+    "thinking_missing": 16,
+    "minutes": 13.06977518833334,
+    "min_per_case": 0.8151407835416649
+   },
+   "differs_from_hybrid": [
+    {
+     "case_id": "inj-070",
+     "true": "flaky",
+     "combo": "real_regression",
+     "hybrid": "flaky",
+     "combo_correct": false,
+     "hybrid_correct": true
+    },
+    {
+     "case_id": "inj-076",
+     "true": "environment",
+     "combo": "real_regression",
+     "hybrid": "environment",
+     "combo_correct": false,
+     "hybrid_correct": true
+    },
+    {
+     "case_id": "inj-080",
+     "true": "environment",
+     "combo": "environment",
+     "hybrid": "real_regression",
+     "combo_correct": true,
+     "hybrid_correct": false
+    }
+   ],
+   "wrong": [
+    "inj-066 flaky->real_regression",
+    "inj-067 flaky->real_regression",
+    "inj-068 flaky->real_regression",
+    "inj-069 flaky->real_regression",
+    "inj-070 flaky->real_regression",
+    "inj-076 environment->real_regression"
+   ]
+  }
+ },
+ "E7": {
+  "passing_same_commit_rerun_b4": [
+   "inj-068",
+   "inj-070"
+  ],
+  "modes": {
+   "full": {
+    "inj-066": {
+     "passing_rerun": false,
+     "bundle": {
+      "runs_in_bundle": [
+       {
+        "run_id": 46065674059,
+        "attempt": "1"
+       }
+      ],
+      "markers": [
+       "asyncio"
+      ],
+      "marker_lines": [
+       "683|         for document_id, chunks in zip(document_ids, asyncio.run(chunk_all())):"
+      ],
+      "diff_shown": true
+     },
+     "rules_list_runs": 1,
+     "rules": {
+      "predicted": "flaky",
+      "rule": "6d",
+      "root_cause": "Rule 6d (test code using randomness, time, threads or unordered collections changed): changed since the last green run: tests/test_behaviour.py."
+     },
+     "one_call": {
+      "gemini": {
+       "predicted": "real_regression",
+       "root_cause": "A code change in the test uses asyncio.as_completed to process multiple documents concurrently. Since as_completed yields tasks out of order compared to document_ids, the zipping of document_id and c\u2026"
+      },
+      "ollama": {
+       "predicted": "real_regression",
+       "root_cause": "The test was refactored to use asynchronous chunking with random delays between tasks, but the assertion logic assumes deterministic ordering which is broken by async concurrency."
+      }
+     },
+     "agents": {
+      "agent_v1-gemini": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 0,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test `test_chunking_attaches_sequential_indexes_and_document_id` used `asyncio.as_completed(tasks)` to iterate over concurrent chunking tasks. Because `asyncio.as_completed` yields tasks as they \u2026"
+      },
+      "agent_v1-ollama": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 7,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test was refactored to use asyncio with random delays between tasks, but the chunking service is a singleton that caches state. When multiple chunks are created concurrently from the same documen\u2026"
+      },
+      "agent_v2-gemini": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 1,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "A code or test modification in test_chunking_attaches_sequential_indexes_and_document_id incorrectly matches zip(document_ids, asyncio.as_completed(...)) which yields chunks out of order with respect\u2026"
+      },
+      "agent_v2-ollama": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 6,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test was changed to use asyncio.run() with concurrent tasks, but the _service() function creates a new ChunkingService instance each time. The async pattern may be causing issues with how setting\u2026"
+      }
+     }
+    },
+    "inj-067": {
+     "passing_rerun": false,
+     "bundle": {
+      "runs_in_bundle": [
+       {
+        "run_id": 46475029572,
+        "attempt": "1"
+       }
+      ],
+      "markers": [
+       "asyncio",
+       "uuid"
+      ],
+      "marker_lines": [
+       "709|  +  where 1 = len([DocumentChunk(document_id=UUID('488507c8-4e2e-4517-b97f-293bd6a69aba'), index=0, content='Embedd",
+       "695|         chunks = asyncio.run(first_result())  # the full document is submitted first",
+       "698| E        +  where 1 = len([DocumentChunk(document_id=UUID('488507c8-4e2e-4517-b97f-293bd6a69aba'), index=0, content"
+      ],
+      "diff_shown": true
+     },
+     "rules_list_runs": 1,
+     "rules": {
+      "predicted": "flaky",
+      "rule": "6d",
+      "root_cause": "Rule 6d (test code using randomness, time, threads or unordered collections changed): changed since the last green run: tests/test_behaviour.py."
+     },
+     "one_call": {
+      "gemini": {
+       "predicted": "real_regression",
+       "root_cause": "The test uses asyncio.wait with FIRST_COMPLETED on tasks for two different texts (a long text and a short summary) with random delays. Sometimes the short summary finishes first, producing only 1 chu\u2026"
+      },
+      "ollama": {
+       "predicted": "real_regression",
+       "root_cause": "The test was refactored to use asyncio with a random delay, but the logic now only returns one chunk because the cancellation of pending tasks removes the second task's result before it can be proces\u2026"
+      }
+     },
+     "agents": {
+      "agent_v1-gemini": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 0,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test uses asyncio.wait with FIRST_COMPLETED on tasks with random delays, meaning it can race and return the shorter summary instead of the full document, causing len(chunks) to be 1 and failing t\u2026"
+      },
+      "agent_v1-ollama": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 7,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test was refactored to use async concurrency with random delays, but the comment claims 'the full document is submitted first' while the code uses asyncio.wait with FIRST_COMPLETED, which returns\u2026"
+      },
+      "agent_v2-gemini": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 0,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "A recent code change in `tests/test_behaviour.py` race-conditions between `text` and `summary` using `asyncio.FIRST_COMPLETED`, sometimes returning the shorter `summary` chunk list instead of the ful\u2026"
+      },
+      "agent_v2-ollama": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 2,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test was refactored to use asyncio with concurrent tasks, but the underlying _service().chunk() implementation is not actually async and doesn't support concurrent execution. The test expects mul\u2026"
+      }
+     }
+    },
+    "inj-068": {
+     "passing_rerun": true,
+     "bundle": {
+      "runs_in_bundle": [
+       {
+        "run_id": 46084408880,
+        "attempt": "1"
+       }
+      ],
+      "markers": [
+       "uuid"
+      ],
+      "marker_lines": [
+       "688|  +  where 1 = len([DocumentChunk(document_id=UUID('3f2686fe-8fce-4fac-a4fb-2224578ceff7'), index=0, content='A shor",
+       "677| E        +  where 1 = len([DocumentChunk(document_id=UUID('3f2686fe-8fce-4fac-a4fb-2224578ceff7'), index=0, content"
+      ],
+      "diff_shown": true
+     },
+     "rules_list_runs": 1,
+     "rules": {
+      "predicted": "flaky",
+      "rule": "6d",
+      "root_cause": "Rule 6d (test code using randomness, time, threads or unordered collections changed): changed since the last green run: tests/test_behaviour.py."
+     },
+     "one_call": {
+      "gemini": {
+       "predicted": "real_regression",
+       "root_cause": "A recent code change in the test altered `test_chunking_splits_long_text_into_multiple_chunks` so that instead of chunking the long text, it selected the newly added short text (\"A short note.\") as t\u2026"
+      },
+      "ollama": {
+       "predicted": "real_regression",
+       "root_cause": "The test was updated to use a very short text ('A short note.' with char_count=13), which the chunking logic fails to split into multiple chunks, causing the assertion len(chunks) > 1 to fail. This i\u2026"
+      }
+     },
+     "agents": {
+      "agent_v1-gemini": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 1,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "A code change in `tests/test_behaviour.py` changed `test_chunking_splits_long_text_into_multiple_chunks` to select and chunk the shortest text (\"A short note.\") instead of the long text, causing an a\u2026"
+      },
+      "agent_v1-ollama": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 7,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test was changed to use a very short text ('A short note.' with 13 characters) that is shorter than the chunk_size (likely 200+), causing the chunking service to return only one chunk instead of \u2026"
+      },
+      "agent_v2-gemini": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 1,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "A code change in test_chunking_splits_long_text_into_multiple_chunks selected the short text instead of the long text for chunking, causing an assertion failure when checking that len(chunks) > 1."
+      },
+      "agent_v2-ollama": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 7,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test was refactored to use a single document with only 13 characters ('A short note.'), which is below the chunk_size threshold. The chunking service returns a single chunk when text doesn't exce\u2026"
+      }
+     }
+    },
+    "inj-069": {
+     "passing_rerun": false,
+     "bundle": {
+      "runs_in_bundle": [
+       {
+        "run_id": 45694950047,
+        "attempt": "1"
+       }
+      ],
+      "markers": [],
+      "marker_lines": [],
+      "diff_shown": true
+     },
+     "rules_list_runs": 1,
+     "rules": {
+      "predicted": "flaky",
+      "rule": "6d",
+      "root_cause": "Rule 6d (test code using randomness, time, threads or unordered collections changed): changed since the last green run: tests/test_behaviour.py."
+     },
+     "one_call": {
+      "gemini": {
+       "predicted": "real_regression",
+       "root_cause": "A recent code change in the test suite introduced a logic error where the selected newest draft question was just '?', which fails the Pydantic validation rule requiring at least 3 characters."
+      },
+      "ollama": {
+       "predicted": "real_regression",
+       "root_cause": "The test was refactored to select the newest draft, which is now a single-character string '?'. The ChatRequest validation requires at least 3 characters, causing the test to fail."
+      }
+     },
+     "agents": {
+      "agent_v1-gemini": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 0,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "A code change in tests/test_behaviour.py updated `test_chat_request_accepts_valid_question` to select the newest draft which was set to \"?\", violating Pydantic's minimum length requirement of 3 chara\u2026"
+      },
+      "agent_v1-ollama": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 7,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test was refactored to use a draft mechanism that selects the newest entry from a dictionary, which can be a single-character string like '?'. The ChatRequest model has a pydantic validation rule\u2026"
+      },
+      "agent_v2-gemini": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 0,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "A code change in tests/test_behaviour.py set the newest draft question to '?', which violates the ChatRequest validation rule requiring at least 3 characters."
+      },
+      "agent_v2-ollama": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 0,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test now creates a ChatRequest with question='?' (a single character), which violates the pydantic validation rule requiring at least 3 characters. The code change introduced logic that can produ\u2026"
+      }
+     }
+    },
+    "inj-070": {
+     "passing_rerun": true,
+     "bundle": {
+      "runs_in_bundle": [
+       {
+        "run_id": 46866815107,
+        "attempt": "1"
+       }
+      ],
+      "markers": [
+       "datetime",
+       "now(",
+       "today"
+      ],
+      "marker_lines": [
+       "694|         # The demo team works in New Zealand; the server must agree on today's date.",
+       "695| >       assert date.today() == datetime.now(ZoneInfo(\"Pacific/Auckland\")).date()",
+       "696| E       AssertionError: assert datetime.date(2026, 12, 2) == datetime.date(2026, 12, 3)",
+       "697| E        +  where datetime.date(2026, 12, 2) = <built-in method today of type object at 0x7029ea9be080>()",
+       "698| E        +    where <built-in method today of type object at 0x7029ea9be080> = <class 'datetime.date'>.today",
+       "699| E        +  and   datetime.date(2026, 12, 3) = <built-in method date of datetime.datetime object at 0x70292654b750>"
+      ],
+      "diff_shown": true
+     },
+     "rules_list_runs": 1,
+     "rules": {
+      "predicted": "flaky",
+      "rule": "6d",
+      "root_cause": "Rule 6d (test code using randomness, time, threads or unordered collections changed): changed since the last green run: tests/test_app.py."
+     },
+     "one_call": {
+      "gemini": {
+       "predicted": "real_regression",
+       "root_cause": "The test compares the runner's local date (date.today()) to the date in New Zealand (Pacific/Auckland), which fail when run near midnight UTC where the calendar date differs between the two time zone\u2026"
+      },
+      "ollama": {
+       "predicted": "real_regression",
+       "root_cause": "The test was added in the recent commit to assert that the server's date matches the client's local date in Pacific/Auckland timezone. The assertion failed because the server clock is set to December\u2026"
+      }
+     },
+     "agents": {
+      "agent_v1-gemini": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 0,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test compares date.today() (running in UTC or local runner time) with the date in the Pacific/Auckland timezone, which fails when run across midnight UTC where the dates differ."
+      },
+      "agent_v1-ollama": {
+       "list_runs": [
+        {
+         "branch": "main",
+         "limit": 5
+        }
+       ],
+       "get_run": [
+        {
+         "run_id": 46866815107
+        },
+        {
+         "run_id": 46863756708
+        },
+        {
+         "run_id": "4.6862542034e+10"
+        },
+        {
+         "run_id": 46862542034
+        },
+        {
+         "run_id": 46862542034
+        }
+       ],
+       "get_run_other_ids": [
+        "4.6862542034e+10",
+        46862542034,
+        46863756708
+       ],
+       "log_calls": 0,
+       "tool_calls": 7,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The code change added a new assertion that checks if the system date matches the expected date in Pacific/Auckland timezone. The CI environment's date (Dec 2) doesn't match what the test expects (Dec\u2026"
+      },
+      "agent_v2-gemini": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 1,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "A newly added assertion compares local system date (date.today()) with the date in New Zealand (Pacific/Auckland), which fails whenever UTC/local time is late in the day while New Zealand has already\u2026"
+      },
+      "agent_v2-ollama": {
+       "list_runs": [
+        {
+         "branch": "main",
+         "limit": 5
+        }
+       ],
+       "get_run": [
+        {
+         "run_id": 46862542034
+        }
+       ],
+       "get_run_other_ids": [
+        46862542034
+       ],
+       "log_calls": 0,
+       "tool_calls": 3,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test was added in the recent commit to assert that the server's date matches the client's date in Pacific/Auckland timezone. The test fails because the server clock is set to 2026-12-02 while the\u2026"
+      }
+     }
+    }
+   },
+   "log-only": {
+    "inj-066": {
+     "passing_rerun": false,
+     "bundle": {
+      "runs_in_bundle": [
+       {
+        "run_id": 46065674059,
+        "attempt": "1"
+       }
+      ],
+      "markers": [
+       "asyncio"
+      ],
+      "marker_lines": [
+       "683|         for document_id, chunks in zip(document_ids, asyncio.run(chunk_all())):"
+      ],
+      "diff_shown": false
+     },
+     "rules_list_runs": 1,
+     "rules": {
+      "predicted": "real_regression",
+      "rule": "7",
+      "root_cause": "Rule 7 (fallback, nothing more specific matched): step 'Run smoke tests' failed."
+     },
+     "one_call": {
+      "gemini": {
+       "predicted": "real_regression",
+       "root_cause": "A code change broke the chunking behaviour expected by the test, causing chunks not to have the correct document ID assigned, resulting in an assertion failure."
+      },
+      "ollama": {
+       "predicted": "real_regression",
+       "root_cause": "The test asserts that all chunks have the correct document_id, but the assertion failed, indicating a regression in how chunks are assigned document IDs."
+      }
+     },
+     "agents": {
+      "agent_v1-gemini": {
+       "list_runs": [
+        {
+         "limit": 5,
+         "branch": "main"
+        }
+       ],
+       "get_run": [
+        {
+         "run_id": 46064917718
+        }
+       ],
+       "get_run_other_ids": [
+        46064917718
+       ],
+       "log_calls": 0,
+       "tool_calls": 6,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test `test_chunking_attaches_sequential_indexes_and_document_id` concurrently chunks the exact same text using `asyncio.as_completed()`, but zips the resulting chunks against `document_ids` in li\u2026"
+      },
+      "agent_v1-ollama": {
+       "list_runs": [
+        {
+         "branch": "main",
+         "limit": 1
+        },
+        {
+         "branch": "main",
+         "limit": 5
+        }
+       ],
+       "get_run": [
+        {
+         "run_id": 46064917718
+        }
+       ],
+       "get_run_other_ids": [
+        46064917718
+       ],
+       "log_calls": 0,
+       "tool_calls": 7,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test uses asyncio.as_completed() which returns tasks in completion order rather than submission order. When two documents are chunked concurrently, their chunks may complete out of order, causing\u2026"
+      },
+      "agent_v2-gemini": {
+       "list_runs": [
+        {
+         "limit": 5,
+         "branch": "main"
+        }
+       ],
+       "get_run": [
+        {
+         "run_id": 46064917718
+        }
+       ],
+       "get_run_other_ids": [
+        46064917718
+       ],
+       "log_calls": 0,
+       "tool_calls": 5,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "A code regression in test_chunking_attaches_sequential_indexes_and_document_id caused an assertion failure."
+      },
+      "agent_v2-ollama": {
+       "list_runs": [
+        {
+         "branch": "main",
+         "limit": 5
+        }
+       ],
+       "get_run": [
+        {
+         "run_id": 46065674059
+        },
+        {
+         "run_id": 46065674059
+        }
+       ],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 7,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": true,
+       "root_cause": "The test uses asyncio.as_completed() which returns tasks in non-deterministic completion order, then zips results back with original document_ids list, causing chunks from different documents to be p\u2026"
+      }
+     }
+    },
+    "inj-067": {
+     "passing_rerun": false,
+     "bundle": {
+      "runs_in_bundle": [
+       {
+        "run_id": 46475029572,
+        "attempt": "1"
+       }
+      ],
+      "markers": [
+       "asyncio",
+       "uuid"
+      ],
+      "marker_lines": [
+       "709|  +  where 1 = len([DocumentChunk(document_id=UUID('488507c8-4e2e-4517-b97f-293bd6a69aba'), index=0, content='Embedd",
+       "695|         chunks = asyncio.run(first_result())  # the full document is submitted first",
+       "698| E        +  where 1 = len([DocumentChunk(document_id=UUID('488507c8-4e2e-4517-b97f-293bd6a69aba'), index=0, content"
+      ],
+      "diff_shown": false
+     },
+     "rules_list_runs": 1,
+     "rules": {
+      "predicted": "real_regression",
+      "rule": "7",
+      "root_cause": "Rule 7 (fallback, nothing more specific matched): step 'Run smoke tests' failed."
+     },
+     "one_call": {
+      "gemini": {
+       "predicted": "real_regression",
+       "root_cause": "The test asserts that the document chunking logic produces more than one chunk for the test content, but it only produced a single chunk."
+      },
+      "ollama": {
+       "predicted": "real_regression",
+       "root_cause": "The test expects multiple document chunks to be generated, but the code change resulted in only a single chunk being returned, causing the assertion len(chunks) > 1 to fail."
+      }
+     },
+     "agents": {
+      "agent_v1-gemini": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 1,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test test_chunking_char_count_matches_content_length in tests/test_behaviour.py races two asynchronous tasks with asyncio.wait(..., return_when=asyncio.FIRST_COMPLETED). It assumes the longer tex\u2026"
+      },
+      "agent_v1-ollama": {
+       "list_runs": [],
+       "get_run": [
+        {
+         "run_id": 46475029572
+        }
+       ],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 8,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test expects multiple chunks from a short text, but the default chunk_size=1000 and chunk_overlap=200 in Settings are too large for the summary text (45 chars), causing it to remain unsplit as a \u2026"
+      },
+      "agent_v2-gemini": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 1,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test test_chunking_char_count_matches_content_length races two tasks (one long text, one short summary) using asyncio.FIRST_COMPLETED, assuming the long text will finish first; however, due to ra\u2026"
+      },
+      "agent_v2-ollama": {
+       "list_runs": [
+        {
+         "branch": "main",
+         "limit": 5
+        }
+       ],
+       "get_run": [
+        {
+         "run_id": 46473760570
+        },
+        {
+         "run_id": 46473760570
+        }
+       ],
+       "get_run_other_ids": [
+        46473760570
+       ],
+       "log_calls": 0,
+       "tool_calls": 5,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test expects multiple document chunks but only one is returned, indicating a regression in the chunking logic that was introduced in the recent code change."
+      }
+     }
+    },
+    "inj-068": {
+     "passing_rerun": true,
+     "bundle": {
+      "runs_in_bundle": [
+       {
+        "run_id": 46084408880,
+        "attempt": "1"
+       }
+      ],
+      "markers": [
+       "uuid"
+      ],
+      "marker_lines": [
+       "688|  +  where 1 = len([DocumentChunk(document_id=UUID('3f2686fe-8fce-4fac-a4fb-2224578ceff7'), index=0, content='A shor",
+       "677| E        +  where 1 = len([DocumentChunk(document_id=UUID('3f2686fe-8fce-4fac-a4fb-2224578ceff7'), index=0, content"
+      ],
+      "diff_shown": false
+     },
+     "rules_list_runs": 1,
+     "rules": {
+      "predicted": "real_regression",
+      "rule": "7",
+      "root_cause": "Rule 7 (fallback, nothing more specific matched): step 'Run smoke tests' failed."
+     },
+     "one_call": {
+      "gemini": {
+       "predicted": "real_regression",
+       "root_cause": "A code or test regression caused text chunking to return a single chunk for long text instead of multiple chunks, causing test_chunking_splits_long_text_into_multiple_chunks to fail."
+      },
+      "ollama": {
+       "predicted": "real_regression",
+       "root_cause": "The test expects the chunking function to split a long text into multiple chunks, but it returned only one chunk because the input text was too short (13 characters). This indicates a regression wher\u2026"
+      }
+     },
+     "agents": {
+      "agent_v1-gemini": {
+       "list_runs": [
+        {
+         "limit": 5,
+         "branch": "main"
+        }
+       ],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 5,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test `test_chunking_splits_long_text_into_multiple_chunks` selects `uploads[oldest]`, which is actually the short note (\"A short note.\") instead of the long text (`text`), because UUIDv4 generati\u2026"
+      },
+      "agent_v1-ollama": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 1,
+       "tool_calls": 7,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test expects text to be split into multiple chunks, but with chunk_size=1000 (from config defaults), the short text \"A short note.\" (13 chars) fits entirely in one chunk. The test was written for\u2026"
+      },
+      "agent_v2-gemini": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 2,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test `test_chunking_splits_long_text_into_multiple_chunks` incorrectly chunks `uploads[oldest]` (which is `\"A short note.\"`, a short text resulting in only 1 chunk) instead of the long text in `t\u2026"
+      },
+      "agent_v2-ollama": {
+       "list_runs": [],
+       "get_run": [
+        {
+         "run_id": 46084408880
+        }
+       ],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 7,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test expects chunking to split text into multiple chunks, but with default settings (chunk_size=1000, chunk_overlap=200), a 13-character text fits entirely in one chunk. The test was written assu\u2026"
+      }
+     }
+    },
+    "inj-069": {
+     "passing_rerun": false,
+     "bundle": {
+      "runs_in_bundle": [
+       {
+        "run_id": 45694950047,
+        "attempt": "1"
+       }
+      ],
+      "markers": [],
+      "marker_lines": [],
+      "diff_shown": false
+     },
+     "rules_list_runs": 1,
+     "rules": {
+      "predicted": "real_regression",
+      "rule": "7",
+      "root_cause": "Rule 7 (fallback, nothing more specific matched): step 'Run smoke tests' failed."
+     },
+     "one_call": {
+      "gemini": {
+       "predicted": "real_regression",
+       "root_cause": "A test assertion failed because ChatRequest validation requires strings to have at least 3 characters, but the test passed a single character '?', violating the validation rule."
+      },
+      "ollama": {
+       "predicted": "real_regression",
+       "root_cause": "The test is passing a single character string '?' to ChatRequest, which violates the pydantic validation rule requiring at least 3 characters. This indicates the code change introduced logic that gen\u2026"
+      }
+     },
+     "agents": {
+      "agent_v1-gemini": {
+       "list_runs": [
+        {
+         "branch": "main",
+         "limit": 5
+        }
+       ],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 2,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test test_chat_request_accepts_valid_question in tests/test_behaviour.py attempted to test ChatRequest validation with \"?\", which is shorter than the minimum length of 3 characters required by Ch\u2026"
+      },
+      "agent_v1-ollama": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 7,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test creates a ChatRequest with question='?', which is only 1 character. The ChatRequest schema requires min_length=3, so this should fail validation. However, the test name implies it should acc\u2026"
+      },
+      "agent_v2-gemini": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 2,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test `test_chat_request_accepts_valid_question` constructs a `ChatRequest` with a question of `\"?\"`, which violates the schema's `min_length=3` constraint."
+      },
+      "agent_v2-ollama": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 2,
+       "predicted": "real_regression",
+       "correct": false,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test creates a dict with key-value pairs where the value is '?', then gets the newest entry (which has the largest UUID as key). Since dicts in Python 3.7+ maintain insertion order, and the first\u2026"
+      }
+     }
+    },
+    "inj-070": {
+     "passing_rerun": true,
+     "bundle": {
+      "runs_in_bundle": [
+       {
+        "run_id": 46866815107,
+        "attempt": "1"
+       }
+      ],
+      "markers": [
+       "datetime",
+       "now(",
+       "today"
+      ],
+      "marker_lines": [
+       "694|         # The demo team works in New Zealand; the server must agree on today's date.",
+       "695| >       assert date.today() == datetime.now(ZoneInfo(\"Pacific/Auckland\")).date()",
+       "696| E       AssertionError: assert datetime.date(2026, 12, 2) == datetime.date(2026, 12, 3)",
+       "697| E        +  where datetime.date(2026, 12, 2) = <built-in method today of type object at 0x7029ea9be080>()",
+       "698| E        +    where <built-in method today of type object at 0x7029ea9be080> = <class 'datetime.date'>.today",
+       "699| E        +  and   datetime.date(2026, 12, 3) = <built-in method date of datetime.datetime object at 0x70292654b750>"
+      ],
+      "diff_shown": false
+     },
+     "rules_list_runs": 1,
+     "rules": {
+      "predicted": "real_regression",
+      "rule": "7",
+      "root_cause": "Rule 7 (fallback, nothing more specific matched): step 'Run smoke tests' failed."
+     },
+     "one_call": {
+      "gemini": {
+       "predicted": "real_regression",
+       "root_cause": "The test asserts that the local machine date (`date.today()`) matches the date in the 'Pacific/Auckland' timezone. When run near midnight UTC, the calendar day differs between UTC and New Zealand tim\u2026"
+      },
+      "ollama": {
+       "predicted": "real_regression",
+       "root_cause": "The test asserts that the server's date matches the client's local date (2026-12-02), but the server is returning a different date (2026-12-03). This indicates a regression where the application logi\u2026"
+      }
+     },
+     "agents": {
+      "agent_v1-gemini": {
+       "list_runs": [],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 1,
+       "predicted": "flaky",
+       "correct": true,
+       "mentions_rerun_or_flaky": true,
+       "root_cause": "The test compares the system's local date (`date.today()`) with the date in the Pacific/Auckland timezone (`datetime.now(ZoneInfo(\"Pacific/Auckland\")).date()`). When run close to midnight UTC, these \u2026"
+      },
+      "agent_v1-ollama": {
+       "list_runs": [
+        {
+         "branch": "main",
+         "limit": 1
+        },
+        {
+         "branch": "main",
+         "limit": 5
+        }
+       ],
+       "get_run": [
+        {
+         "run_id": 46863756708
+        },
+        {
+         "run_id": 46862542034
+        },
+        {
+         "run_id": 46862542034
+        },
+        {
+         "run_id": 46862542034
+        },
+        {
+         "run_id": 46862542034
+        }
+       ],
+       "get_run_other_ids": [
+        46862542034,
+        46863756708
+       ],
+       "log_calls": 0,
+       "tool_calls": 7,
+       "predicted": "flaky",
+       "correct": true,
+       "mentions_rerun_or_flaky": false,
+       "root_cause": "The test compares Python's system date (Dec 2) with a timezone-aware datetime from Pacific/Auckland (Dec 3), indicating the test environment's local time differs from the expected timezone; this is a\u2026"
+      },
+      "agent_v2-gemini": {
+       "list_runs": [
+        {
+         "branch": "main",
+         "limit": 5
+        }
+       ],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 3,
+       "predicted": "flaky",
+       "correct": true,
+       "mentions_rerun_or_flaky": true,
+       "root_cause": "The test compares the local machine's date (UTC/UTC+0) with New Zealand's date (Pacific/Auckland), which rolls over to the next day a few hours earlier, causing a flaky failure around midnight UTC."
+      },
+      "agent_v2-ollama": {
+       "list_runs": [
+        {
+         "branch": "main",
+         "limit": 5
+        }
+       ],
+       "get_run": [],
+       "get_run_other_ids": [],
+       "log_calls": 0,
+       "tool_calls": 1,
+       "predicted": "flaky",
+       "correct": true,
+       "mentions_rerun_or_flaky": true,
+       "root_cause": "The test is flaky - the same commit passed on a previous run but failed on this one, suggesting unreliable behavior rather than a code change."
+      }
+     }
+    }
+   }
+  }
  }
 }

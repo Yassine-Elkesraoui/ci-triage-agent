@@ -1,9 +1,10 @@
-"""B5: exploratory analysis E1-E5 of the frozen B3 holdout runs (plan: plan.md beside this file).
+"""B5: exploratory analysis E1-E5, and post-hoc E6-E7, of the frozen B3 holdout runs (plan: plan.md beside this file).
 
     python results/b3-exploratory/b5_exploratory.py
 
 Exploratory, not pre-registered, no p-values. Reads results/b3-holdout/*/cases.jsonl only (never
-cases.pass1.jsonl, never lab/), with plain json; no model, API, tool or replay call. Writes only into this
+cases.pass1.jsonl, never lab/), and for E7 the sealed B4 report's list of passing same-commit reruns
+(results/b3-analysis/b3-analysis.md), with plain json; no model, API, tool or replay call. Writes only into this
 script's own folder: b5-exploratory.md and b5-exploratory.json.
 """
 
@@ -311,8 +312,168 @@ def e5() -> tuple[list[str], dict]:
     return lines, data
 
 
+# -- E6 (post-hoc) -------------------------------------------------------------------------
+
+
+def e6() -> tuple[list[str], dict]:
+    mode = "log-only"
+    rules = by_case(RUNS[mode]["rules"])
+    rules_min = sum(r["wall_time_s"] for r in rules.values()) / 60
+    data, rows_out, diff_lines = {}, [], []
+    for b in BACKENDS:
+        one = by_case(RUNS[mode][f"one_call_v2-{b}"])
+        hyb = by_case(RUNS[mode][f"hybrid_v1-{b}"])
+        to_llm = [c for c in CASES if rule_id(rules[c]) == "7"]
+        assert to_llm == [c for c in CASES if hyb[c]["decided_by"] == "agent_v2"]
+        combo = {c: (one[c] if c in to_llm else rules[c]) for c in CASES}
+        right = sum(correct(combo[c]) is True for c in CASES)
+        cost = llm_cost([one[c] for c in to_llm])
+        cost["minutes"] += rules_min
+        e3c = e3()[1]
+        for label, n_right, c in (
+                (f"rules+one_call_v2-{b}", right, cost),
+                (f"one_call_v2-{b}", sum(correct(one[x]) is True for x in CASES), e3c[f"one_call_v2-{b}|{mode}"]),
+                (f"hybrid_v1-{b}", sum(correct(hyb[x]) is True for x in CASES), e3c[f"hybrid_v1-{b}|{mode}"])):
+            rows_out.append([label, f"{n_right}/30", c["ai_calls"], f"{c['tokens_in']:,}", f"{c['tokens_out']:,}",
+                             f"{c['minutes']:.1f}"])
+        differs = [dict(case_id=c, true=TRUE[c], combo=predicted(combo[c]), hybrid=predicted(hyb[c]),
+                        combo_correct=correct(combo[c]), hybrid_correct=correct(hyb[c]))
+                   for c in CASES if correct(combo[c]) != correct(hyb[c])]
+        wrong = [f"{c} {TRUE[c]}->{predicted(combo[c])}" for c in CASES if correct(combo[c]) is False]
+        data[b] = dict(right=right, to_one_call=len(to_llm), cost=cost, differs_from_hybrid=differs, wrong=wrong)
+        diff_lines.append(f"- {b}: {len(to_llm)} cases to one-call; wrong: {', '.join(wrong) or '-'}; "
+                          f"differs from hybrid v1 on: " + (", ".join(
+                              f"{d['case_id']} ({d['true']}: combo {d['combo']}, hybrid {d['hybrid']})"
+                              for d in differs) or "none"))
+    lines = ["## E6 (post-hoc). Rules + one-call v2, log-only", "",
+             "The hybrid v1 switch with the frozen one-call v2 answer on the rule-7 cases. Minutes and AI calls "
+             "as in E3 (rules on all 30 cases + the LLM on the cases it answers).", "",
+             *table(["candidate", "right", "AI calls", "tokens in", "tokens out", "minutes"], rows_out), "",
+             *diff_lines, ""]
+    return lines, data
+
+
+# -- E7 (post-hoc) -------------------------------------------------------------------------
+
+FLAKY_CASES = [f"inj-0{n}" for n in range(66, 71)]
+MARKERS = ["random", "seed", "shuffle", "uuid", "datetime", "now(", "today", "hour", "time.time", "sleep",
+           "thread", "asyncio", "gather", "concurrent", "listdir", "glob", "order", "sorted", "tmp", "tempfile",
+           "race", "intermittent", "flaky", "nondetermin"]
+MENTIONS = re.compile(r"(?i)re-?run|earlier run|previous run|same commit|passed (?:before|earlier|on)|flak|"
+                      r"intermittent|nondetermin|non-determin")
+_SECTION_LINE = re.compile(r"^=== (RUN AND JOBS|FAILURE BLOCK|WORKFLOW FILE|DIFF) \[(\w+)\](?::[^\n]*)? ===$",
+                           re.MULTILINE)
+_ATTEMPT = re.compile(r"^Run (\d+): .*?attempt (\w+), conclusion", re.MULTILINE)
+
+
+def bundle_parts(user_message: str) -> dict[str, str]:
+    found = list(_SECTION_LINE.finditer(user_message))
+    return {m[1]: user_message[m.end() + 1:(after.start() - 2 if after else len(user_message) - 1)]
+            for m, after in zip(found, [*found[1:], None])}
+
+
+def b4_passing_reruns() -> list[str]:
+    text = (HERE.parent / "b3-analysis" / "b3-analysis.md").read_text(encoding="utf-8")
+    m = re.search(r"of the triaged commit; it passed in ([^.]+)\.", text)
+    return [c.strip() for c in m[1].split(",")] if m else []
+
+
+def bundle_facts(user_message: str) -> dict:
+    parts = bundle_parts(user_message)
+    runs = _ATTEMPT.findall(parts.get("RUN AND JOBS", ""))
+    shown = parts.get("RUN AND JOBS", "") + "\n" + parts.get("FAILURE BLOCK", "")
+    hits = sorted({mk for line in shown.splitlines() for mk in MARKERS if mk in line.lower()})
+    lines = [ln.strip()[:120] for ln in shown.splitlines() if any(mk in ln.lower() for mk in MARKERS)]
+    return dict(runs_in_bundle=[dict(run_id=int(r), attempt=a) for r, a in runs], markers=hits,
+                marker_lines=lines[:6], diff_shown="DIFF" in parts)
+
+
+def clip(text: str | None, n: int = 110) -> str:
+    text = " ".join((text or "").split())
+    return text if len(text) <= n else text[:n - 1] + "…"
+
+
+def e7() -> tuple[list[str], dict]:
+    passing = b4_passing_reruns()
+    data: dict = {"passing_same_commit_rerun_b4": passing, "modes": {}}
+    lines = ["## E7 (post-hoc). Flaky cases inj-066 to inj-070: what could be seen, what was called, what was "
+             "concluded", "",
+             "Frozen records keep no tool outputs, so: same-commit reruns from the sealed B4 report (which cases "
+             f"have a passing earlier run of the triaged commit: {', '.join(passing)}); log signs from the bundle "
+             "text each record stores (run line and failure block; markers as listed in plan.md); tool calls from "
+             "the recorded names and arguments. The one-call bundle shows only the triaged run's line, never a "
+             "run list. Hybrid v1 = agent v2 on these cases in log-only (rule 7) and = rules in full.", ""]
+    for mode in MODES:
+        mdata: dict = {}
+        rows_case, rows_agent = [], []
+        one = by_case(RUNS[mode]["one_call_v2-gemini"])
+        rules = by_case(RUNS[mode]["rules"])
+        for c in FLAKY_CASES:
+            facts = bundle_facts(one[c]["user_message"])
+            for name in ("one_call_v2-ollama", "agent_v1-gemini", "agent_v1-ollama", "agent_v2-gemini",
+                         "agent_v2-ollama"):
+                other = bundle_facts(by_case(RUNS[mode][name])[c]["user_message"])
+                assert other["markers"] == facts["markers"] and other["runs_in_bundle"] == facts["runs_in_bundle"], (
+                    mode, name, c)
+            triaged = facts["runs_in_bundle"][0]["run_id"] if facts["runs_in_bundle"] else None
+            rr = rules[c]
+            rules_calls = Counter(call["tool"] for call in rr["calls"])
+            preds = {"rules": f"{predicted(rr)} (rule {rule_id(rr)})"}
+            for b in BACKENDS:
+                preds[f"one_call_v2-{b}"] = predicted(by_case(RUNS[mode][f"one_call_v2-{b}"])[c])
+            cell = dict(passing_rerun=c in passing, bundle=facts, rules_list_runs=rules_calls.get("list_runs", 0),
+                        rules=dict(predicted=predicted(rr), rule=rule_id(rr),
+                                   root_cause=clip(rr["diagnosis"]["root_cause"], 200)),
+                        one_call={b: dict(predicted=predicted(by_case(RUNS[mode][f"one_call_v2-{b}"])[c]),
+                                          root_cause=clip(((result_of(by_case(RUNS[mode][f"one_call_v2-{b}"])[c])
+                                                            or {}).get("diagnosis") or {}).get("root_cause"), 200))
+                                  for b in BACKENDS},
+                        agents={})
+            rows_case.append([c, "passed" if c in passing else "none", facts["runs_in_bundle"][0]["attempt"]
+                              if facts["runs_in_bundle"] else "?", ", ".join(facts["markers"]) or "-",
+                              preds["rules"], preds["one_call_v2-gemini"], preds["one_call_v2-ollama"]])
+            for p in ("agent_v1", "agent_v2"):
+                for b in BACKENDS:
+                    r = by_case(RUNS[mode][f"{p}-{b}"])[c]
+                    calls = [t for t in r["tool_calls"] if t["name"] != SUBMIT]
+                    lr = [t["arguments"] for t in calls if t["name"] == "list_runs"]
+                    gr = [t["arguments"] for t in calls if t["name"] == "get_run"]
+                    ids = {int(a["run_id"]) if str(a.get("run_id", "")).isdigit() else str(a.get("run_id"))
+                           for a in gr}
+                    other_runs = sorted((i for i in ids if i != triaged), key=str)
+                    logs = sum(t["name"] in ("get_job_log", "extract_failure_block") for t in calls)
+                    diag = (result_of(r) or {}).get("diagnosis") or {}
+                    cause = diag.get("root_cause")
+                    mention = bool(MENTIONS.search(cause or ""))
+                    cell["agents"][f"{p}-{b}"] = dict(list_runs=lr, get_run=gr, get_run_other_ids=other_runs,
+                                                     log_calls=logs, tool_calls=len(calls), predicted=predicted(r),
+                                                     correct=correct(r), mentions_rerun_or_flaky=mention,
+                                                     root_cause=clip(cause, 200))
+                    rows_agent.append([c, f"{p}-{b}", len(calls),
+                                       "; ".join(json.dumps(a, separators=(",", ":")) for a in lr) or "-",
+                                       f"{len(gr)} ({len(other_runs)} other run ids)" if gr else "-", logs,
+                                       predicted(r), "yes" if mention else "no", clip(cause).replace("|", "\\|")])
+            mdata[c] = cell
+        data["modes"][mode] = mdata
+        n_lr = sum(bool(v["list_runs"]) for cell in mdata.values() for v in cell["agents"].values())
+        n_gr = sum(bool(v["get_run_other_ids"]) for cell in mdata.values() for v in cell["agents"].values())
+        n_m = sum(v["mentions_rerun_or_flaky"] for cell in mdata.values() for v in cell["agents"].values())
+        lines += [f"### {mode}", "",
+                  *table(["case", "same-commit rerun (B4)", "bundle attempt", "log markers in bundle", "rules",
+                          "one-call Gemini", "one-call Ollama"], rows_case), "",
+                  f"Agents (20 agent-case pairs): called list_runs in {n_lr}, get_run on a run other than the "
+                  f"triaged one in {n_gr}; root cause mentions a rerun, earlier run or flakiness in {n_m}.", "",
+                  *table(["case", "agent", "tool calls", "list_runs args", "get_run", "log calls", "predicted",
+                          "mentions rerun/flaky", "root_cause (clipped)"], rows_agent), ""]
+        marker_lines = {c: cell["bundle"]["marker_lines"] for c, cell in mdata.items() if cell["bundle"]["marker_lines"]}
+        if marker_lines:
+            lines += ["Bundle lines matching a marker:", ""]
+            lines += [f"- {c}: " + " / ".join(f"`{ln}`" for ln in ls) for c, ls in marker_lines.items()] + [""]
+    return lines, data
+
+
 def main() -> None:
-    parts = [("E1", e1()), ("E2", e2()), ("E3", e3()), ("E4", e4()), ("E5", e5())]
+    parts = [("E1", e1()), ("E2", e2()), ("E3", e3()), ("E4", e4()), ("E5", e5()), ("E6", e6()), ("E7", e7())]
     md = ["# B5: exploratory analysis of the B3 holdout runs", "",
           "**Exploratory, not pre-registered, no p-values.** Plan: `plan.md` (committed before this was computed). "
           "Inputs: the frozen `results/b3-holdout/*/cases.jsonl` (30 cases each, every case scored; one "
