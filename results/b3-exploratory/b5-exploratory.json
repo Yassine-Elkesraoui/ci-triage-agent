@@ -1,0 +1,1342 @@
+{
+ "E1": {
+  "cases": [
+   {
+    "case_id": "inj-061",
+    "rule": "6e",
+    "source": "code change",
+    "true": "real_regression",
+    "predicted": "real_regression",
+    "correct": true,
+    "root_cause": "Rule 6e (application code changed): changed since the last green run: api/main.py."
+   },
+   {
+    "case_id": "inj-062",
+    "rule": "6e",
+    "source": "code change",
+    "true": "real_regression",
+    "predicted": "real_regression",
+    "correct": true,
+    "root_cause": "Rule 6e (application code changed): changed since the last green run: api/models/document_schemas.py."
+   },
+   {
+    "case_id": "inj-063",
+    "rule": "6e",
+    "source": "code change",
+    "true": "real_regression",
+    "predicted": "real_regression",
+    "correct": true,
+    "root_cause": "Rule 6e (application code changed): changed since the last green run: api/main.py."
+   },
+   {
+    "case_id": "inj-064",
+    "rule": "6e",
+    "source": "code change",
+    "true": "real_regression",
+    "predicted": "real_regression",
+    "correct": true,
+    "root_cause": "Rule 6e (application code changed): changed since the last green run: api/models/schemas.py."
+   },
+   {
+    "case_id": "inj-065",
+    "rule": "6e",
+    "source": "code change",
+    "true": "real_regression",
+    "predicted": "real_regression",
+    "correct": true,
+    "root_cause": "Rule 6e (application code changed): changed since the last green run: api/models/schemas.py."
+   },
+   {
+    "case_id": "inj-066",
+    "rule": "6d",
+    "source": "code change",
+    "true": "flaky",
+    "predicted": "flaky",
+    "correct": true,
+    "root_cause": "Rule 6d (test code using randomness, time, threads or unordered collections changed): changed since the last green run: tests/test_behaviour.py."
+   },
+   {
+    "case_id": "inj-067",
+    "rule": "6d",
+    "source": "code change",
+    "true": "flaky",
+    "predicted": "flaky",
+    "correct": true,
+    "root_cause": "Rule 6d (test code using randomness, time, threads or unordered collections changed): changed since the last green run: tests/test_behaviour.py."
+   },
+   {
+    "case_id": "inj-068",
+    "rule": "6d",
+    "source": "code change",
+    "true": "flaky",
+    "predicted": "flaky",
+    "correct": true,
+    "root_cause": "Rule 6d (test code using randomness, time, threads or unordered collections changed): changed since the last green run: tests/test_behaviour.py."
+   },
+   {
+    "case_id": "inj-069",
+    "rule": "6d",
+    "source": "code change",
+    "true": "flaky",
+    "predicted": "flaky",
+    "correct": true,
+    "root_cause": "Rule 6d (test code using randomness, time, threads or unordered collections changed): changed since the last green run: tests/test_behaviour.py."
+   },
+   {
+    "case_id": "inj-070",
+    "rule": "6d",
+    "source": "code change",
+    "true": "flaky",
+    "predicted": "flaky",
+    "correct": true,
+    "root_cause": "Rule 6d (test code using randomness, time, threads or unordered collections changed): changed since the last green run: tests/test_app.py."
+   },
+   {
+    "case_id": "inj-071",
+    "rule": "4",
+    "source": "job/step metadata",
+    "true": "dependency",
+    "predicted": "dependency",
+    "correct": true,
+    "root_cause": "Rule 4 (the failing step installs dependencies): step 'Install dependencies' failed."
+   },
+   {
+    "case_id": "inj-072",
+    "rule": "4",
+    "source": "job/step metadata",
+    "true": "dependency",
+    "predicted": "dependency",
+    "correct": true,
+    "root_cause": "Rule 4 (the failing step installs dependencies): step 'Install dependencies' failed."
+   },
+   {
+    "case_id": "inj-073",
+    "rule": "6a",
+    "source": "code change",
+    "true": "dependency",
+    "predicted": "dependency",
+    "correct": true,
+    "root_cause": "Rule 6a (a requirements file changed): changed since the last green run: requirements.txt."
+   },
+   {
+    "case_id": "inj-074",
+    "rule": "4",
+    "source": "job/step metadata",
+    "true": "dependency",
+    "predicted": "dependency",
+    "correct": true,
+    "root_cause": "Rule 4 (the failing step installs dependencies): step 'Install dependencies' failed."
+   },
+   {
+    "case_id": "inj-075",
+    "rule": "4",
+    "source": "job/step metadata",
+    "true": "dependency",
+    "predicted": "dependency",
+    "correct": true,
+    "root_cause": "Rule 4 (the failing step installs dependencies): step 'Install dependencies' failed."
+   },
+   {
+    "case_id": "inj-076",
+    "rule": "6b",
+    "source": "code change",
+    "true": "environment",
+    "predicted": "environment",
+    "correct": true,
+    "root_cause": "Rule 6b (CI, test or environment configuration changed): changed since the last green run: .github/workflows/ci.yml."
+   },
+   {
+    "case_id": "inj-077",
+    "rule": "6b",
+    "source": "code change",
+    "true": "environment",
+    "predicted": "environment",
+    "correct": true,
+    "root_cause": "Rule 6b (CI, test or environment configuration changed): changed since the last green run: .github/workflows/ci.yml."
+   },
+   {
+    "case_id": "inj-078",
+    "rule": "6b",
+    "source": "code change",
+    "true": "environment",
+    "predicted": "environment",
+    "correct": true,
+    "root_cause": "Rule 6b (CI, test or environment configuration changed): changed since the last green run: .github/workflows/ci.yml."
+   },
+   {
+    "case_id": "inj-079",
+    "rule": "6b",
+    "source": "code change",
+    "true": "environment",
+    "predicted": "environment",
+    "correct": true,
+    "root_cause": "Rule 6b (CI, test or environment configuration changed): changed since the last green run: .github/workflows/ci.yml."
+   },
+   {
+    "case_id": "inj-080",
+    "rule": "6b",
+    "source": "code change",
+    "true": "environment",
+    "predicted": "environment",
+    "correct": true,
+    "root_cause": "Rule 6b (CI, test or environment configuration changed): changed since the last green run: pytest.ini."
+   },
+   {
+    "case_id": "inj-081",
+    "rule": "2",
+    "source": "log text",
+    "true": "timeout",
+    "predicted": "timeout",
+    "correct": true,
+    "root_cause": "Rule 2 (time limit): the log of job 'Import & route smoke tests' has a 'has timed out after' line."
+   },
+   {
+    "case_id": "inj-082",
+    "rule": "2",
+    "source": "log text",
+    "true": "timeout",
+    "predicted": "timeout",
+    "correct": true,
+    "root_cause": "Rule 2 (time limit): the log of job 'Import & route smoke tests' has a 'has timed out after' line."
+   },
+   {
+    "case_id": "inj-083",
+    "rule": "2",
+    "source": "log text",
+    "true": "timeout",
+    "predicted": "timeout",
+    "correct": true,
+    "root_cause": "Rule 2 (time limit): the log of job 'Import & route smoke tests' has a 'has timed out after' line."
+   },
+   {
+    "case_id": "inj-084",
+    "rule": "2",
+    "source": "log text",
+    "true": "timeout",
+    "predicted": "timeout",
+    "correct": true,
+    "root_cause": "Rule 2 (time limit): the log of job 'Import & route smoke tests' has a 'has timed out after' line."
+   },
+   {
+    "case_id": "inj-085",
+    "rule": "2",
+    "source": "log text",
+    "true": "timeout",
+    "predicted": "timeout",
+    "correct": true,
+    "root_cause": "Rule 2 (time limit): the log of job 'Import & route smoke tests' has a 'has timed out after' line."
+   },
+   {
+    "case_id": "inj-086",
+    "rule": "3",
+    "source": "job/step metadata",
+    "true": "build",
+    "predicted": "build",
+    "correct": true,
+    "root_cause": "Rule 3 (Docker job failed while the other jobs passed): job 'Docker image builds' failed while 'Import & route smoke tests' passed."
+   },
+   {
+    "case_id": "inj-087",
+    "rule": "3",
+    "source": "job/step metadata",
+    "true": "build",
+    "predicted": "build",
+    "correct": true,
+    "root_cause": "Rule 3 (Docker job failed while the other jobs passed): job 'Docker image builds' failed while 'Import & route smoke tests' passed."
+   },
+   {
+    "case_id": "inj-088",
+    "rule": "3",
+    "source": "job/step metadata",
+    "true": "build",
+    "predicted": "build",
+    "correct": true,
+    "root_cause": "Rule 3 (Docker job failed while the other jobs passed): job 'Docker image builds' failed while 'Import & route smoke tests' passed."
+   },
+   {
+    "case_id": "inj-089",
+    "rule": "3",
+    "source": "job/step metadata",
+    "true": "build",
+    "predicted": "build",
+    "correct": true,
+    "root_cause": "Rule 3 (Docker job failed while the other jobs passed): job 'Docker image builds' failed while 'Import & route smoke tests' passed."
+   },
+   {
+    "case_id": "inj-090",
+    "rule": "3",
+    "source": "job/step metadata",
+    "true": "build",
+    "predicted": "build",
+    "correct": true,
+    "root_cause": "Rule 3 (Docker job failed while the other jobs passed): job 'Docker image builds' failed while 'Import & route smoke tests' passed."
+   }
+  ]
+ },
+ "E2": {
+  "per_candidate": {
+   "rules": {
+    "wrong": [
+     {
+      "case_id": "inj-066",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-067",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-068",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-069",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-070",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-073",
+      "true": "dependency",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-076",
+      "true": "environment",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-077",
+      "true": "environment",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-078",
+      "true": "environment",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-079",
+      "true": "environment",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-080",
+      "true": "environment",
+      "predicted": "real_regression"
+     }
+    ],
+    "unscored": []
+   },
+   "one_call_v2-gemini": {
+    "wrong": [
+     {
+      "case_id": "inj-066",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-067",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-068",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-069",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-070",
+      "true": "flaky",
+      "predicted": "real_regression"
+     }
+    ],
+    "unscored": []
+   },
+   "one_call_v2-ollama": {
+    "wrong": [
+     {
+      "case_id": "inj-066",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-067",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-068",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-069",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-070",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-076",
+      "true": "environment",
+      "predicted": "real_regression"
+     }
+    ],
+    "unscored": []
+   },
+   "agent_v1-gemini": {
+    "wrong": [
+     {
+      "case_id": "inj-066",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-067",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-068",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-069",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-084",
+      "true": "timeout",
+      "predicted": "environment"
+     },
+     {
+      "case_id": "inj-089",
+      "true": "build",
+      "predicted": "environment"
+     }
+    ],
+    "unscored": []
+   },
+   "agent_v1-ollama": {
+    "wrong": [
+     {
+      "case_id": "inj-066",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-067",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-068",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-069",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-071",
+      "true": "dependency",
+      "predicted": "invalid_output"
+     }
+    ],
+    "unscored": []
+   },
+   "agent_v2-gemini": {
+    "wrong": [
+     {
+      "case_id": "inj-066",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-067",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-068",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-069",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-080",
+      "true": "environment",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-088",
+      "true": "build",
+      "predicted": "environment"
+     },
+     {
+      "case_id": "inj-089",
+      "true": "build",
+      "predicted": "environment"
+     }
+    ],
+    "unscored": []
+   },
+   "agent_v2-ollama": {
+    "wrong": [
+     {
+      "case_id": "inj-066",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-067",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-068",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-069",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-080",
+      "true": "environment",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-086",
+      "true": "build",
+      "predicted": "environment"
+     },
+     {
+      "case_id": "inj-089",
+      "true": "build",
+      "predicted": "environment"
+     }
+    ],
+    "unscored": []
+   },
+   "hybrid_v1-gemini": {
+    "wrong": [
+     {
+      "case_id": "inj-066",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-067",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-068",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-069",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-080",
+      "true": "environment",
+      "predicted": "real_regression"
+     }
+    ],
+    "unscored": []
+   },
+   "hybrid_v1-ollama": {
+    "wrong": [
+     {
+      "case_id": "inj-066",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-067",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-068",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-069",
+      "true": "flaky",
+      "predicted": "real_regression"
+     },
+     {
+      "case_id": "inj-080",
+      "true": "environment",
+      "predicted": "real_regression"
+     }
+    ],
+    "unscored": []
+   }
+  },
+  "missed_by_all": [
+   "inj-066",
+   "inj-067",
+   "inj-068",
+   "inj-069"
+  ],
+  "wrong_count_per_case": {
+   "inj-061": 0,
+   "inj-062": 0,
+   "inj-063": 0,
+   "inj-064": 0,
+   "inj-065": 0,
+   "inj-066": 9,
+   "inj-067": 9,
+   "inj-068": 9,
+   "inj-069": 9,
+   "inj-070": 3,
+   "inj-071": 1,
+   "inj-072": 0,
+   "inj-073": 1,
+   "inj-074": 0,
+   "inj-075": 0,
+   "inj-076": 2,
+   "inj-077": 1,
+   "inj-078": 1,
+   "inj-079": 1,
+   "inj-080": 5,
+   "inj-081": 0,
+   "inj-082": 0,
+   "inj-083": 0,
+   "inj-084": 1,
+   "inj-085": 0,
+   "inj-086": 1,
+   "inj-087": 0,
+   "inj-088": 1,
+   "inj-089": 3,
+   "inj-090": 0
+  }
+ },
+ "E3": {
+  "rules|full": {
+   "cases": 30,
+   "ai_calls": 0,
+   "attempts": 0,
+   "tokens_in": 0,
+   "tokens_in_missing": 0,
+   "tokens_out": 0,
+   "tokens_out_missing": 0,
+   "thinking": 0,
+   "thinking_missing": 0,
+   "minutes": 0.10015428500003812,
+   "min_per_case": 0.003338476166667937
+  },
+  "one_call_v2-gemini|full": {
+   "cases": 30,
+   "ai_calls": 30,
+   "attempts": 32,
+   "tokens_in": 62053,
+   "tokens_in_missing": 0,
+   "tokens_out": 8481,
+   "tokens_out_missing": 0,
+   "thinking": 0,
+   "thinking_missing": 30,
+   "minutes": 3.0900130766657337,
+   "min_per_case": 0.1030004358888578
+  },
+  "one_call_v2-ollama|full": {
+   "cases": 30,
+   "ai_calls": 30,
+   "attempts": 30,
+   "tokens_in": 60575,
+   "tokens_in_missing": 0,
+   "tokens_out": 9412,
+   "tokens_out_missing": 0,
+   "thinking": 0,
+   "thinking_missing": 30,
+   "minutes": 25.358924599999835,
+   "min_per_case": 0.8452974866666612
+  },
+  "agent_v1-gemini|full": {
+   "cases": 30,
+   "ai_calls": 62,
+   "attempts": 62,
+   "tokens_in": 240864,
+   "tokens_in_missing": 0,
+   "tokens_out": 11252,
+   "tokens_out_missing": 0,
+   "thinking": 0,
+   "thinking_missing": 62,
+   "minutes": 6.229003166665401,
+   "min_per_case": 0.2076334388888467
+  },
+  "agent_v1-ollama|full": {
+   "cases": 30,
+   "ai_calls": 215,
+   "attempts": 215,
+   "tokens_in": 1284117,
+   "tokens_in_missing": 0,
+   "tokens_out": 26595,
+   "tokens_out_missing": 0,
+   "thinking": 0,
+   "thinking_missing": 215,
+   "minutes": 105.74696916333195,
+   "min_per_case": 3.5248989721110653
+  },
+  "agent_v2-gemini|full": {
+   "cases": 30,
+   "ai_calls": 67,
+   "attempts": 67,
+   "tokens_in": 300241,
+   "tokens_in_missing": 0,
+   "tokens_out": 11199,
+   "tokens_out_missing": 0,
+   "thinking": 0,
+   "thinking_missing": 67,
+   "minutes": 6.9572162733321115,
+   "min_per_case": 0.23190720911107038
+  },
+  "agent_v2-ollama|full": {
+   "cases": 30,
+   "ai_calls": 64,
+   "attempts": 64,
+   "tokens_in": 314149,
+   "tokens_in_missing": 0,
+   "tokens_out": 14170,
+   "tokens_out_missing": 0,
+   "thinking": 0,
+   "thinking_missing": 64,
+   "minutes": 46.896997061666234,
+   "min_per_case": 1.5632332353888745
+  },
+  "hybrid_v1-gemini|full": {
+   "cases": 30,
+   "ai_calls": 0,
+   "attempts": 0,
+   "tokens_in": 0,
+   "tokens_in_missing": 0,
+   "tokens_out": 0,
+   "tokens_out_missing": 0,
+   "thinking": 0,
+   "thinking_missing": 0,
+   "minutes": 0.10015428500003812,
+   "min_per_case": 0.003338476166667937,
+   "rules_answered": 30,
+   "to_agent_v2": 0,
+   "to_agent_cases": []
+  },
+  "hybrid_v1-ollama|full": {
+   "cases": 30,
+   "ai_calls": 0,
+   "attempts": 0,
+   "tokens_in": 0,
+   "tokens_in_missing": 0,
+   "tokens_out": 0,
+   "tokens_out_missing": 0,
+   "thinking": 0,
+   "thinking_missing": 0,
+   "minutes": 0.10015428500003812,
+   "min_per_case": 0.003338476166667937,
+   "rules_answered": 30,
+   "to_agent_v2": 0,
+   "to_agent_cases": []
+  },
+  "rules|log-only": {
+   "cases": 30,
+   "ai_calls": 0,
+   "attempts": 0,
+   "tokens_in": 0,
+   "tokens_in_missing": 0,
+   "tokens_out": 0,
+   "tokens_out_missing": 0,
+   "thinking": 0,
+   "thinking_missing": 0,
+   "minutes": 0.027522651666701373,
+   "min_per_case": 0.0009174217222233792
+  },
+  "one_call_v2-gemini|log-only": {
+   "cases": 30,
+   "ai_calls": 30,
+   "attempts": 30,
+   "tokens_in": 54474,
+   "tokens_in_missing": 0,
+   "tokens_out": 7611,
+   "tokens_out_missing": 0,
+   "thinking": 0,
+   "thinking_missing": 30,
+   "minutes": 2.852678838333395,
+   "min_per_case": 0.09508929461111318
+  },
+  "one_call_v2-ollama|log-only": {
+   "cases": 30,
+   "ai_calls": 30,
+   "attempts": 30,
+   "tokens_in": 53403,
+   "tokens_in_missing": 0,
+   "tokens_out": 8668,
+   "tokens_out_missing": 0,
+   "thinking": 0,
+   "thinking_missing": 30,
+   "minutes": 24.65974173500005,
+   "min_per_case": 0.8219913911666683
+  },
+  "agent_v1-gemini|log-only": {
+   "cases": 30,
+   "ai_calls": 120,
+   "attempts": 120,
+   "tokens_in": 516981,
+   "tokens_in_missing": 0,
+   "tokens_out": 12230,
+   "tokens_out_missing": 0,
+   "thinking": 0,
+   "thinking_missing": 120,
+   "minutes": 11.858714044999822,
+   "min_per_case": 0.39529046816666075
+  },
+  "agent_v1-ollama|log-only": {
+   "cases": 30,
+   "ai_calls": 235,
+   "attempts": 235,
+   "tokens_in": 1360518,
+   "tokens_in_missing": 0,
+   "tokens_out": 24269,
+   "tokens_out_missing": 0,
+   "thinking": 0,
+   "thinking_missing": 235,
+   "minutes": 101.64833631166694,
+   "min_per_case": 3.3882778770555646
+  },
+  "agent_v2-gemini|log-only": {
+   "cases": 30,
+   "ai_calls": 130,
+   "attempts": 131,
+   "tokens_in": 645758,
+   "tokens_in_missing": 0,
+   "tokens_out": 12136,
+   "tokens_out_missing": 0,
+   "thinking": 0,
+   "thinking_missing": 130,
+   "minutes": 13.231571539999974,
+   "min_per_case": 0.4410523846666658
+  },
+  "agent_v2-ollama|log-only": {
+   "cases": 30,
+   "ai_calls": 137,
+   "attempts": 138,
+   "tokens_in": 732042,
+   "tokens_in_missing": 0,
+   "tokens_out": 19737,
+   "tokens_out_missing": 0,
+   "thinking": 0,
+   "thinking_missing": 137,
+   "minutes": 74.99909173666674,
+   "min_per_case": 2.499969724555558
+  },
+  "hybrid_v1-gemini|log-only": {
+   "cases": 30,
+   "ai_calls": 75,
+   "attempts": 75,
+   "tokens_in": 398600,
+   "tokens_in_missing": 0,
+   "tokens_out": 7017,
+   "tokens_out_missing": 0,
+   "thinking": 0,
+   "thinking_missing": 75,
+   "minutes": 7.64254440333331,
+   "min_per_case": 0.2547514801111103,
+   "rules_answered": 14,
+   "to_agent_v2": 16,
+   "to_agent_cases": [
+    "inj-061",
+    "inj-062",
+    "inj-063",
+    "inj-064",
+    "inj-065",
+    "inj-066",
+    "inj-067",
+    "inj-068",
+    "inj-069",
+    "inj-070",
+    "inj-073",
+    "inj-076",
+    "inj-077",
+    "inj-078",
+    "inj-079",
+    "inj-080"
+   ]
+  },
+  "hybrid_v1-ollama|log-only": {
+   "cases": 30,
+   "ai_calls": 79,
+   "attempts": 79,
+   "tokens_in": 390063,
+   "tokens_in_missing": 0,
+   "tokens_out": 10295,
+   "tokens_out_missing": 0,
+   "thinking": 0,
+   "thinking_missing": 79,
+   "minutes": 38.953464705000016,
+   "min_per_case": 1.2984488235000005,
+   "rules_answered": 14,
+   "to_agent_v2": 16,
+   "to_agent_cases": [
+    "inj-061",
+    "inj-062",
+    "inj-063",
+    "inj-064",
+    "inj-065",
+    "inj-066",
+    "inj-067",
+    "inj-068",
+    "inj-069",
+    "inj-070",
+    "inj-073",
+    "inj-076",
+    "inj-077",
+    "inj-078",
+    "inj-079",
+    "inj-080"
+   ]
+  }
+ },
+ "E4": {
+  "agent_v1-gemini|full": {
+   "tool_calls_total": 28,
+   "tool_calls_mean": 0.9333333333333333,
+   "tool_calls_max": 5,
+   "tool_calls_dist": {
+    "0": 11,
+    "1": 16,
+    "2": 1,
+    "5": 2
+   },
+   "submit_in_tool_calls": 0,
+   "repeated_total": 0,
+   "cases_with_repeat": 0,
+   "max_turns_forced": [],
+   "repeat_forced": [],
+   "invalid_output": [],
+   "api_error": [],
+   "turns_mean": 1.9333333333333333,
+   "by_tool": {
+    "get_file": 16,
+    "get_commit": 6,
+    "get_job_log": 6
+   }
+  },
+  "agent_v2-gemini|full": {
+   "tool_calls_total": 31,
+   "tool_calls_mean": 1.0333333333333334,
+   "tool_calls_max": 5,
+   "tool_calls_dist": {
+    "0": 9,
+    "1": 16,
+    "2": 3,
+    "4": 1,
+    "5": 1
+   },
+   "submit_in_tool_calls": 0,
+   "repeated_total": 0,
+   "cases_with_repeat": 0,
+   "max_turns_forced": [],
+   "repeat_forced": [],
+   "invalid_output": [],
+   "api_error": [],
+   "turns_mean": 2.033333333333333,
+   "by_tool": {
+    "get_file": 20,
+    "get_commit": 5,
+    "get_job_log": 5,
+    "extract_failure_block": 1
+   }
+  },
+  "agent_v1-ollama|full": {
+   "tool_calls_total": 183,
+   "tool_calls_mean": 6.1,
+   "tool_calls_max": 7,
+   "tool_calls_dist": {
+    "0": 3,
+    "2": 1,
+    "6": 1,
+    "7": 25
+   },
+   "submit_in_tool_calls": 0,
+   "repeated_total": 25,
+   "cases_with_repeat": 10,
+   "max_turns_forced": [
+    "inj-064",
+    "inj-065",
+    "inj-066",
+    "inj-067",
+    "inj-068",
+    "inj-069",
+    "inj-070",
+    "inj-071",
+    "inj-074",
+    "inj-075",
+    "inj-076",
+    "inj-077",
+    "inj-078",
+    "inj-079",
+    "inj-080",
+    "inj-081",
+    "inj-082",
+    "inj-083",
+    "inj-084",
+    "inj-085",
+    "inj-086",
+    "inj-087",
+    "inj-088",
+    "inj-089",
+    "inj-090"
+   ],
+   "repeat_forced": [],
+   "invalid_output": [],
+   "api_error": [],
+   "turns_mean": 7.1,
+   "by_tool": {
+    "get_file": 83,
+    "get_job_log": 53,
+    "get_commit": 15,
+    "get_run": 13,
+    "compare": 11,
+    "extract_failure_block": 4,
+    "get_jobs": 3,
+    "list_runs": 1
+   }
+  },
+  "agent_v2-ollama|full": {
+   "tool_calls_total": 33,
+   "tool_calls_mean": 1.1,
+   "tool_calls_max": 7,
+   "tool_calls_dist": {
+    "0": 21,
+    "2": 4,
+    "3": 1,
+    "4": 1,
+    "5": 1,
+    "6": 1,
+    "7": 1
+   },
+   "submit_in_tool_calls": 0,
+   "repeated_total": 0,
+   "cases_with_repeat": 0,
+   "max_turns_forced": [
+    "inj-068"
+   ],
+   "repeat_forced": [],
+   "invalid_output": [],
+   "api_error": [],
+   "turns_mean": 2.1,
+   "by_tool": {
+    "get_file": 18,
+    "get_job_log": 7,
+    "get_commit": 5,
+    "list_runs": 1,
+    "get_run": 1,
+    "get_jobs": 1
+   }
+  },
+  "agent_v1-gemini|log-only": {
+   "tool_calls_total": 88,
+   "tool_calls_mean": 2.933333333333333,
+   "tool_calls_max": 7,
+   "tool_calls_dist": {
+    "0": 3,
+    "1": 8,
+    "2": 4,
+    "3": 3,
+    "4": 4,
+    "5": 3,
+    "6": 3,
+    "7": 2
+   },
+   "submit_in_tool_calls": 0,
+   "repeated_total": 0,
+   "cases_with_repeat": 0,
+   "max_turns_forced": [
+    "inj-076",
+    "inj-080"
+   ],
+   "repeat_forced": [],
+   "invalid_output": [],
+   "api_error": [],
+   "turns_mean": 3.933333333333333,
+   "by_tool": {
+    "get_file": 55,
+    "list_runs": 12,
+    "get_job_log": 11,
+    "get_jobs": 6,
+    "get_run": 2,
+    "extract_failure_block": 2
+   }
+  },
+  "agent_v2-gemini|log-only": {
+   "tool_calls_total": 96,
+   "tool_calls_mean": 3.2,
+   "tool_calls_max": 7,
+   "tool_calls_dist": {
+    "1": 8,
+    "2": 5,
+    "3": 5,
+    "4": 3,
+    "5": 5,
+    "6": 2,
+    "7": 2
+   },
+   "submit_in_tool_calls": 0,
+   "repeated_total": 0,
+   "cases_with_repeat": 0,
+   "max_turns_forced": [
+    "inj-079",
+    "inj-085"
+   ],
+   "repeat_forced": [],
+   "invalid_output": [],
+   "api_error": [],
+   "turns_mean": 4.2,
+   "by_tool": {
+    "get_file": 57,
+    "get_job_log": 17,
+    "list_runs": 10,
+    "get_jobs": 7,
+    "extract_failure_block": 3,
+    "get_run": 2
+   }
+  },
+  "agent_v1-ollama|log-only": {
+   "tool_calls_total": 207,
+   "tool_calls_mean": 6.9,
+   "tool_calls_max": 9,
+   "tool_calls_dist": {
+    "0": 1,
+    "7": 26,
+    "8": 2,
+    "9": 1
+   },
+   "submit_in_tool_calls": 0,
+   "repeated_total": 38,
+   "cases_with_repeat": 13,
+   "max_turns_forced": [
+    "inj-061",
+    "inj-062",
+    "inj-063",
+    "inj-064",
+    "inj-065",
+    "inj-066",
+    "inj-067",
+    "inj-068",
+    "inj-069",
+    "inj-070",
+    "inj-071",
+    "inj-072",
+    "inj-073",
+    "inj-074",
+    "inj-076",
+    "inj-077",
+    "inj-078",
+    "inj-079",
+    "inj-080",
+    "inj-081",
+    "inj-082",
+    "inj-083",
+    "inj-084",
+    "inj-085",
+    "inj-086",
+    "inj-087",
+    "inj-088",
+    "inj-089",
+    "inj-090"
+   ],
+   "repeat_forced": [],
+   "invalid_output": [
+    "inj-071"
+   ],
+   "api_error": [],
+   "turns_mean": 7.766666666666667,
+   "by_tool": {
+    "get_file": 133,
+    "get_job_log": 52,
+    "get_run": 8,
+    "extract_failure_block": 8,
+    "list_runs": 4,
+    "get_jobs": 2
+   }
+  },
+  "agent_v2-ollama|log-only": {
+   "tool_calls_total": 106,
+   "tool_calls_mean": 3.533333333333333,
+   "tool_calls_max": 7,
+   "tool_calls_dist": {
+    "0": 3,
+    "1": 8,
+    "2": 3,
+    "3": 1,
+    "4": 2,
+    "5": 4,
+    "6": 2,
+    "7": 7
+   },
+   "submit_in_tool_calls": 0,
+   "repeated_total": 4,
+   "cases_with_repeat": 3,
+   "max_turns_forced": [
+    "inj-063",
+    "inj-066",
+    "inj-068",
+    "inj-074",
+    "inj-080",
+    "inj-082",
+    "inj-085"
+   ],
+   "repeat_forced": [
+    "inj-067"
+   ],
+   "invalid_output": [],
+   "api_error": [],
+   "turns_mean": 4.533333333333333,
+   "by_tool": {
+    "get_file": 43,
+    "get_job_log": 42,
+    "get_run": 9,
+    "get_jobs": 6,
+    "list_runs": 4,
+    "get_commit": 1,
+    "extract_failure_block": 1
+   }
+  }
+ },
+ "E5": {
+  "agent_v1": {
+   "right_log_wrong_full": [
+    {
+     "case_id": "inj-070",
+     "true": "flaky",
+     "full_predicted": "real_regression"
+    },
+    {
+     "case_id": "inj-073",
+     "true": "dependency",
+     "full_predicted": "real_regression"
+    },
+    {
+     "case_id": "inj-077",
+     "true": "environment",
+     "full_predicted": "real_regression"
+    },
+    {
+     "case_id": "inj-080",
+     "true": "environment",
+     "full_predicted": "real_regression"
+    },
+    {
+     "case_id": "inj-081",
+     "true": "timeout",
+     "full_predicted": "real_regression"
+    },
+    {
+     "case_id": "inj-082",
+     "true": "timeout",
+     "full_predicted": "real_regression"
+    },
+    {
+     "case_id": "inj-083",
+     "true": "timeout",
+     "full_predicted": "environment"
+    }
+   ],
+   "right_full_wrong_log": [
+    "inj-089"
+   ]
+  },
+  "agent_v2": {
+   "right_log_wrong_full": [
+    {
+     "case_id": "inj-070",
+     "true": "flaky",
+     "full_predicted": "real_regression"
+    },
+    {
+     "case_id": "inj-072",
+     "true": "dependency",
+     "full_predicted": "real_regression"
+    },
+    {
+     "case_id": "inj-077",
+     "true": "environment",
+     "full_predicted": "real_regression"
+    },
+    {
+     "case_id": "inj-081",
+     "true": "timeout",
+     "full_predicted": "real_regression"
+    },
+    {
+     "case_id": "inj-082",
+     "true": "timeout",
+     "full_predicted": "real_regression"
+    },
+    {
+     "case_id": "inj-083",
+     "true": "timeout",
+     "full_predicted": "environment"
+    },
+    {
+     "case_id": "inj-084",
+     "true": "timeout",
+     "full_predicted": "real_regression"
+    },
+    {
+     "case_id": "inj-085",
+     "true": "timeout",
+     "full_predicted": "real_regression"
+    },
+    {
+     "case_id": "inj-090",
+     "true": "build",
+     "full_predicted": "real_regression"
+    }
+   ],
+   "right_full_wrong_log": [
+    "inj-080",
+    "inj-088",
+    "inj-089"
+   ]
+  },
+  "in_both": [
+   "inj-070",
+   "inj-077",
+   "inj-081",
+   "inj-082",
+   "inj-083"
+  ]
+ }
+}
