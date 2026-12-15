@@ -52,3 +52,38 @@ the turn limit, v2's repeat_forced cases, and cases ending invalid_output (and a
 **E5. Gemini agents, full vs log-only.** For agent v1 and agent v2 on Gemini: the cases right in log-only but
 wrong in full, with the true category and what full mode predicted instead (or its status). The count in the
 other direction (right in full, wrong in log-only) is given as one number beside it, for scale.
+
+## Addendum: added after seeing E1-E5 (post-hoc)
+
+Written after E1-E5 were computed and seen, and committed before E6-E7 are computed. Same rules as above:
+exploratory, no p-values, frozen files only, no new runs, no model, API, tool or replay call, nothing under
+`lab/` opened, no frozen file written. These questions were chosen because of E1-E5, so they cannot confirm
+anything E1-E5 suggested.
+
+**E6. Rules + one-call (log-only, both backends).** The hybrid v1 switch (`predictors.hybrid.rules_decide`: the
+rules' answer when rules 1-6 fire, read from the rules' `root_cause`) with the frozen `one_call_v2-<backend>`
+log-only answer in place of agent v2 on the rule-7 cases. Reported per backend next to one-call v2 alone and
+hybrid v1: category accuracy (invalid_output wrong), AI calls, tokens in / out, and minutes (rules'
+`wall_time_s` on all 30 cases plus one-call's on the cases it answers, as E3 adds them for hybrid v1). Also the
+cases where it differs from hybrid v1. Full mode is not computed: rule 7 never fired there (E3), so it would
+equal rules v1.
+
+**E7. Flaky cases inj-066 to inj-070.** The frozen records keep no tool outputs (`ToolCall.output` is left out
+of dumps), so "could see" is limited to what the frozen files hold:
+- *Same-commit rerun.* Which of the 5 cases have an earlier run of the triaged commit, and whether it passed,
+  as the sealed B4 report (`results/b3-analysis/b3-analysis.md`) states them. Whether a given candidate could
+  reach it is taken from code: the one-call bundle never shows the run list (only the triaged run's line,
+  with its attempt number); agents can reach it through `list_runs` or `get_run`; rules call `list_runs` in
+  both modes, but rule 1 also needs an empty eval-commit diff, and `get_commit` is off in log-only.
+- *Log signs.* In the bundle text stored in each record's `user_message` (the triaged run's line and the
+  failure block; agent `get_job_log` outputs are not stored): the run's attempt number, and lines matching a
+  fixed marker list written here: `random`, `seed`, `shuffle`, `uuid`, `datetime`, `now(`, `today`, `hour`,
+  `time.time`, `sleep`, `thread`, `asyncio`, `gather`, `concurrent`, `listdir`, `glob`, `order`, `sorted`,
+  `tmp`, `tempfile`, `race`, `intermittent`, `flaky`, `nondetermin` (case-insensitive).
+- *Tools called.* For each agent (v1, v2; both backends): whether it called `list_runs` or `get_run`, with the
+  arguments, and `get_job_log` / `extract_failure_block`. Whether a `list_runs` result actually listed the
+  rerun is not in the frozen files; B4's aggregate "rerun shown" figure is quoted instead of being re-derived.
+- *Conclusion.* Each candidate's predicted category and its `root_cause` (clipped), and whether the root cause
+  mentions a rerun, an earlier run or flakiness.
+Log-only is the primary view (all 9 candidates missed inj-066 to inj-069 there); the same table is given for
+full mode, where the diff is also visible.
