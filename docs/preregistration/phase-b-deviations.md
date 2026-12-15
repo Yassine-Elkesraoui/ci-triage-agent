@@ -223,3 +223,88 @@ afterwards:
 
 The app's hourly update check still runs: it logged "New update available" for 0.40.22 at 18:56 UTC, with no
 download after it. The server version is read before and after every Ollama run, and every record stores it.
+
+## D3. Rules scores written to console logs before the freeze
+
+**Date:** recorded 2026-12-15, after B4 and the B5 exploratory analysis. Found while drafting the phase-B report
+(`reports/b5-summary.md`, section 6). Not a v3 change: no plan, predictor, config, prompt, grader or analysis
+changed.
+
+### What was found
+
+The rules runner (`ci_triage.evaluation.run`) prints its score at the end of a run. Through the launcher
+(`results/b3-support/b3_launch.py`), that output went only to the run's console log, and the frozen logs hold it:
+`results/b3-holdout/logs/R1.log` has "rules (log-only): 19/30 correct, macro-F1 0.561" and `R2.log` has
+"rules: 30/30 correct, macro-F1 1.000", both written on 2026-12-12 (R1 19:57:01Z to 19:57:45Z, R2 19:57:50Z to
+19:58:18Z), before the freeze commit `0cde213` (2026-12-14 22:21:27Z). The run notes say no score was computed
+or read before the freeze, but did not mention these lines. The B3 operating plan had foreseen them ("R1/R2 print
+the rules' accuracy at the end ... No decision about the remaining runs is taken from a score":
+`results/b3-support/b3-plan.txt`, section 3a, step 6; that file was committed only on 2026-12-15).
+
+### Whether they were seen
+
+All local Claude Code session transcripts (`~/.claude/projects/*/*.jsonl`) were searched on 2026-12-15 for
+"19/30 correct" and "30/30 correct". The transcripts of both B3 run days are among them: day 1 (2026-12-12
+17:13Z to 2026-12-13 00:38Z, R1 to O3) and day 2 (2026-12-14 17:57Z to 2026-12-15 00:56Z, G4 to the freeze and
+B4). Found:
+- **"19/30 correct"**: first appears on 2026-12-15 at 12:52Z, in the B5 session, when the logs were read
+  while drafting the report. Never before the freeze.
+- **"30/30 correct"**: before the freeze, only on 2026-12-10, in the B1d sanity checks of the test-only oracle
+  ("oracle, full: 30/30 correct"), two days before R2. That is the oracle's score, not the rules'. After that,
+  first on 2026-12-15, in the B5 session.
+- The tool results that reported R1 and R2 at the time (2026-12-12 19:57:46Z and 19:58:18Z) came from
+  `results/b3-support/b3_status.py`. That helper drops every log line that matches a score word ("log (no
+  per-case or score lines)"). So they showed exit code, case counts and the START/END lines only, not the score.
+
+So neither rules score appeared in a tool result in the transcripts searched before the freeze. The search has
+two limits:
+- **A gap.** No transcript exists for 2026-12-13 00:38Z to 2026-12-14 17:57Z. The run notes' inj-071 check
+  ("2026-12-14 ... user's check before day 2") falls in that gap, so whatever that session showed is not
+  covered.
+- **Outside Claude Code.** The search covers session transcripts only, not a terminal or an editor outside
+  Claude Code.
+
+### Assessment
+
+- The user does not remember seeing them.
+- Rules v1 are deterministic and use no model. Their output is fixed by the sealed code (`0d80623`) and the lab
+  data, so seeing their score could not change it.
+- The analysis script was committed in `113d602` (2026-12-12 18:19:14Z), before R1 started (19:57:01Z), and was
+  not changed afterwards. So no test, threshold or table could be adjusted to the rules' score.
+- No figure could change. No action beyond this record.
+
+## D4. The sealed analysis's "rerun shown" column overstates full mode
+
+**Date:** recorded 2026-12-15, after B4 and the B5 exploratory analysis. Found while drafting the phase-B report.
+Not a v3 change: the sealed analysis and its output stay as they are.
+
+### What was found
+
+The secondary table "Same-commit reruns and flaky recall" of `results/b3-analysis/b3-analysis.md` has a column
+"rerun shown (cases)", defined as "a list_runs or get_run result the predictor saw lists a rerun". For the LLM
+candidates, `scripts/b3_analysis.py` counts the bundle's own tool calls as calls whose output the predictor saw
+(`load_one_call`, `load_agent`). In full mode the bundle calls `list_runs` to find the diff's baseline, but
+`predictors/llm_once.py` (`_baseline`, `_diff_text`) does not put that call's output in the prompt; the bundle
+shows only the triaged run's line, its jobs, the failure block, the workflow file and the diff. So in full mode
+the column reads 12/12 for one-call v2 and for both agents on both backends, although the model was not shown
+the run list.
+
+Not affected:
+- **Log-only mode:** the bundle makes no `list_runs` call there. Its `get_run` is of the triaged run, which
+  lists no rerun: one-call v2 log-only reads 0/12 on both backends.
+- **Rules v1:** they read `list_runs` themselves. Hybrid v1 in full mode is rules v1 on all 30 cases.
+- **The primary tests (P1-P4)** and every accuracy, recall, localisation, grounding, Brier and cost figure: the
+  column is used by no other table.
+
+### What is done
+
+- The sealed output stays as it is. `results/b3-analysis/` and `scripts/b3_analysis.py` are unchanged.
+- A corrected table is added to `results/b3-exploratory/b5-exploratory.md` and `.json`, section "D4", labelled
+  "corrected after the fact", from the frozen records only, with no replay. One-call v2 in full mode: 0/12
+  (exact). Agents in full mode: their own shown `list_runs` calls and `get_run` calls on another run. Both Gemini
+  agents get 0/12 (exact, no such call). Agent v1 Ollama gets at most 2/12 and agent v2 Ollama at most 1/12
+  (upper bounds: the frozen records keep no tool outputs, and the exact count needs the recorded calls replayed
+  against the lab, which the B5 plan excludes).
+- No E7 statement relies on the full-mode column. E7 uses only the sealed analysis's list of the cases with a
+  passing rerun (inj-068, inj-070). The report's derivation for inj-068 uses the log-only column "flaky correct
+  when shown", which D4 does not affect.

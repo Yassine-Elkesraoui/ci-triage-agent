@@ -40,3 +40,5 @@ results/b3-holdout/logs/run-notes.md, which is covered by MANIFEST.sha256 and st
   stderr). Not committed.
 - After the run: MANIFEST.sha256 (66) and MANIFEST-hybrids.sha256 (16) verify; results/b3-holdout holds
   84 files, as before; git status clean there.
+
+Committed in 07a8057 on 15 Dec.

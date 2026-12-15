@@ -334,15 +334,17 @@ Findings:
 Sources: `results/b3-exploratory/b5-exploratory.md`, E7; `results/b3-analysis/b3-analysis.md`, "Same-commit
 reruns and flaky recall, log-only".
 
-**A caveat on the sealed analysis's "rerun shown" column.** `scripts/b3_analysis.py` counts an LLM
+**A caveat on the sealed analysis's "rerun shown" column (D4).** `scripts/b3_analysis.py` counts an LLM
 candidate's bundle calls as calls whose output it saw. In full mode, the bundle calls `list_runs` to find
 the diff's baseline, but `predictors/llm_once.py` does not put that output in the prompt. So "rerun shown
 12/12" for one-call and the agents in full mode means the call returned the rerun, not that the model saw
-it. The log-only column is not affected this way, because no bundle `list_runs` call is made there.
+it. The log-only column is not affected this way, because no bundle `list_runs` call is made there. A corrected
+full-mode table, labelled "corrected after the fact", is in `b5-exploratory.md`, section D4 (section 6, D4).
 
 ## 6. Deviations and known differences
 
-Source for D1, D2, K1 and K2: `docs/preregistration/phase-b-deviations.md`.
+Source for D1-D4, K1 and K2: `docs/preregistration/phase-b-deviations.md`. D3 and D4 were recorded on
+2026-12-15, after B4 and the exploratory analysis, while this report was drafted.
 
 **D1 (v3). The replay serves the lab's release files as v1.0 saw them.**
 - **When and why.** Found on 2026-12-10 in B1d, before any phase-B predictor had run on the holdout. The
@@ -389,6 +391,34 @@ Commit `113d602`.
 - Comparisons with phase A's Ollama figures cross server versions.
 - Automatic updates were turned off on 2026-12-12, before any B3 run. A staged 0.40.22 installer was moved
   aside and never installed. The version was checked before and after every Ollama run.
+
+**D3. Rules scores written to console logs before the freeze** (recorded 2026-12-15).
+- **What.** The rules runner prints its score. `logs/R1.log` and `logs/R2.log` hold "19/30 correct" and "30/30
+  correct", written on 2026-12-12, before the freeze commit `0cde213`. The B3 operating plan had foreseen it
+  (`b3-plan.txt`, section 3a, step 6).
+- **Search.** All local Claude Code transcripts were searched for both strings:
+  - "19/30 correct" first appears on 2026-12-15, after the freeze.
+  - Before the freeze, "30/30 correct" appears only on 2026-12-10, as the test-only oracle's score in B1d.
+  - The tool results that reported R1 and R2 came from `b3_status.py`, which drops score lines.
+  - So neither rules score appeared in a tool result before the freeze, in the transcripts searched.
+- **Limits of the search.** It has a gap: no transcript exists for 2026-12-13 00:38Z to 2026-12-14 17:57Z. It
+  covers Claude Code only.
+- **Assessment.** No figure could change:
+  - the user does not remember seeing them;
+  - rules v1 are deterministic and use no model;
+  - the analysis script was committed (`113d602`) before R1.
+
+**D4. The sealed analysis's "rerun shown" column overstates full mode** (recorded 2026-12-15).
+- **Cause.** In full mode, `scripts/b3_analysis.py` counts the bundle's `list_runs` call as output the model
+  saw, but the bundle does not render it. So one-call and the agents read 12/12 there.
+- **Handling.** The sealed output stays as it is. A table labelled "corrected after the fact" is added to
+  `b5-exploratory.md`, section D4, from the frozen records only:
+  - one-call 0/12 (exact);
+  - both Gemini agents 0/12 (exact);
+  - agent v1 Ollama at most 2/12 and agent v2 Ollama at most 1/12 (upper bounds without a replay).
+- **Not affected:** log-only mode, rules v1, hybrid v1 in full mode (= rules), and the primary tests.
+- **E7.** No E7 statement relies on the full-mode column. The inj-068 derivation in section 5 uses the
+  log-only column, which D4 leaves unchanged.
 
 ### Operational notes
 
@@ -458,32 +488,31 @@ it). Run ids:
     - `b3_analysis.py` was unchanged since `113d602`, which was committed before the first B3 run.
     - It ran once, without `--model-output-error`, with exit 0. Both manifests verified afterwards.
 
-### Not recorded, found while drafting
+### Gaps found while drafting, and how each is handled
 
-These items should have been recorded and were not. None changes a figure above.
+Seven gaps were found while drafting this report. None changes a figure above. Files added for them were
+committed on 2026-12-15, after the runs.
 
-1. **No run-notes entries for day 1's first five runs (R1, R2, G1, G2, G3).**
-   - `run-notes.md` starts at O1, and only the launcher logs (`logs/<id>.log`, `logs/<id>.meta.jsonl`) cover
-     those runs.
-   - No note records G1-G3's model_version check, retries or per-run ledger counts; the day's total (281
-     attempts) appears only in the O3 entry.
-2. **The ledger has no day-1 count.** The frozen `results/b3-holdout/llm_call_ledger.json` keeps only Pacific
-   day 2026-12-14, because the ledger drops older days by design (`llm/calling.py`). Day 1's count exists
-   only in `run-notes.md`.
-3. **Rules scores in console logs.**
-   - The rules runner prints the score, and `logs/R1.log` and `logs/R2.log` hold "19/30 correct" and
-     "30/30 correct", written on 2026-12-12, before the freeze and the analysis.
-   - The notes say no score was computed or read before the freeze, but do not mention these lines, or
-     whether they were seen.
-   - The rules were sealed and no later step depended on them.
-4. **The B3 operating plan is outside the repo.** `b3-plan.txt` is the plan `run-notes.md` cites for the
-   "process interrupted" rule and for "section 5: on mains power". It is neither committed nor hashed.
-5. **The launch helpers are not in the repo.** The code of `b3_launch.py`, `b3_memwatch.py` and
-   `audit_open.py` is not committed; the frozen logs record only their output.
-6. **The B4 commit is not in its own notes.** `notes.md` (A1) says the analysis outputs were "Not
-   committed", and does not record the commit that added them, `07a8057`.
-7. **The "rerun shown" definition.** The caveat at the end of section 5 is not stated in the sealed
-   analysis.
+1. **No run-notes entries for R1, R2, G1, G2 and G3.**
+   - `run-notes.md` starts at O1. These five runs are documented by their launcher logs (`logs/<id>.log`,
+     `logs/<id>.meta.jsonl`: command, start, end, exit code and, for G1-G3, "30 cases run").
+   - No file was changed for this.
+2. **Day 1's Gemini attempts.**
+   - The frozen ledger keeps only the last Pacific day (2026-12-14: 161), because it drops older days by
+     design (`llm/calling.py`).
+   - Day 1's 281 attempts are documented by the run notes (O3 entry).
+   - The per-run attempt counts of G1, G2 and G3, 131 + 120 + 30, sum to 281 (`b3-analysis.md`, "model calls
+     / attempts", log-only). The launcher logs date all three runs to 2026-12-12.
+   - No file was changed for this.
+3. **Rules scores in console logs:** recorded as D3, above.
+4. **The B3 operating plan was outside the repo.** `b3-plan.txt` is now committed unchanged in
+   `results/b3-support/`.
+5. **The launch helpers were not in the repo.** `b3_launch.py`, `b3_memwatch.py` and `audit_open.py` are
+   now committed unchanged in `results/b3-support/`, with `b3_status.py`, which D3 relies on. The folder's
+   `README.md` lists each file's SHA-256 and last-modified time.
+6. **The B4 commit was not in its notes.** `results/b3-analysis/notes.md` now ends with "Committed in 07a8057
+   on 15 Dec."
+7. **The "rerun shown" definition:** recorded as D4, above.
 
 ## 7. Limitations
 
@@ -527,7 +556,8 @@ These items should have been recorded and were not. None changes a figure above.
 | lab holdout release | ci-triage-lab tag `v1.1`, `lab/` at `eaafe72` |
 | raw outputs frozen | `0cde213` (14 runs), `ac19311` (hybrids), `710eb39` (`.gitattributes`); annotated tag `b3-frozen` on `ac19311` |
 | sealed analysis | `113d602` (script, sha256 `3700de40a8815d7b`), run once; outputs committed in `07a8057` |
-| exploratory plan, results | `a038103` (plan), `91044d8` (E1-E5), `a3bf031` (addendum), `588bc61` (E6-E7) |
+| exploratory plan, results | `a038103` (plan), `91044d8` (E1-E5), `a3bf031` (addendum), `588bc61` (E6-E7); D4 table added on 2026-12-15 |
+| B3 operating plan and helpers | `results/b3-support/` (committed on 2026-12-15, after the runs; SHA-256 in its `README.md`) |
 
 Sources: `results/b3-analysis/b3-analysis.md`, `results/b3-analysis/notes.md`, git history.
 

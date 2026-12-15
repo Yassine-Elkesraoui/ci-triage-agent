@@ -287,3 +287,28 @@ Bundle lines matching a marker:
 - inj-067: `709|  +  where 1 = len([DocumentChunk(document_id=UUID('488507c8-4e2e-4517-b97f-293bd6a69aba'), index=0, content='Embedd` / `695|         chunks = asyncio.run(first_result())  # the full document is submitted first` / `698| E        +  where 1 = len([DocumentChunk(document_id=UUID('488507c8-4e2e-4517-b97f-293bd6a69aba'), index=0, content`
 - inj-068: `688|  +  where 1 = len([DocumentChunk(document_id=UUID('3f2686fe-8fce-4fac-a4fb-2224578ceff7'), index=0, content='A shor` / `677| E        +  where 1 = len([DocumentChunk(document_id=UUID('3f2686fe-8fce-4fac-a4fb-2224578ceff7'), index=0, content`
 - inj-070: `694|         # The demo team works in New Zealand; the server must agree on today's date.` / `695| >       assert date.today() == datetime.now(ZoneInfo("Pacific/Auckland")).date()` / `696| E       AssertionError: assert datetime.date(2026, 12, 2) == datetime.date(2026, 12, 3)` / `697| E        +  where datetime.date(2026, 12, 2) = <built-in method today of type object at 0x7029ea9be080>()` / `698| E        +    where <built-in method today of type object at 0x7029ea9be080> = <class 'datetime.date'>.today` / `699| E        +  and   datetime.date(2026, 12, 3) = <built-in method date of datetime.datetime object at 0x70292654b750>`
+
+## D4: "rerun shown", corrected after the fact (added 2026-12-15)
+
+**Corrected after the fact; not pre-registered; no p-values.** The sealed analysis (`results/b3-analysis/b3-analysis.md`, unchanged) counts an LLM candidate's bundle calls as calls whose output it saw. In full mode the bundle calls `list_runs` to find the diff's baseline, but `predictors/llm_once.py` does not render that output in the prompt, so the sealed full-mode column overstates what the model saw. This table counts only output the model was shown: for one-call, nothing (exact); for the agents, their own shown `list_runs` calls and `get_run` calls on a run other than the triaged one. The frozen records keep no tool outputs, and the B5 plan excludes replay, so for the agents the corrected value is an upper bound. Rules, the log-only column and the primary tests are unaffected (phase-b-deviations.md, D4).
+
+| candidate | mode | rerun shown, sealed | rerun shown, corrected | flaky correct when shown, sealed | flaky correct when shown, corrected | basis |
+|---|---|---|---|---|---|---|
+| rules | full | 12/12 | 12/12 | 2/2 | 2/2 | unchanged: the rules read list_runs themselves |
+| one_call_v2-gemini | full | 12/12 | 0/12 | 0/2 | 0/0 | exact: no own calls, and the bundle renders no run list |
+| one_call_v2-ollama | full | 12/12 | 0/12 | 0/2 | 0/0 | exact: no own calls, and the bundle renders no run list |
+| agent_v1-gemini | full | 12/12 | 0/12 | 0/2 | 0/0 | exact: no own shown list_runs, and no get_run on another run, in any case |
+| agent_v1-ollama | full | 12/12 | at most 2/12 | 0/2 | 0/at most 1 | bound: own shown list_runs, or get_run on another run, in 2 of 30 cases (inj-070, inj-077); the exact count needs the recorded calls replayed against the lab |
+| agent_v2-gemini | full | 12/12 | 0/12 | 0/2 | 0/0 | exact: no own shown list_runs, and no get_run on another run, in any case |
+| agent_v2-ollama | full | 12/12 | at most 1/12 | 0/2 | 0/at most 1 | bound: own shown list_runs, or get_run on another run, in 1 of 30 cases (inj-070); the exact count needs the recorded calls replayed against the lab |
+| hybrid_v1-gemini | full | 12/12 | 12/12 | 2/2 | 2/2 | unchanged: rules decide all 30 cases in full mode |
+| hybrid_v1-ollama | full | 12/12 | 12/12 | 2/2 | 2/2 | unchanged: rules decide all 30 cases in full mode |
+| rules | log-only | 12/12 | 12/12 | 0/2 | 0/2 | unchanged: the rules read list_runs themselves |
+| one_call_v2-gemini | log-only | 0/12 | 0/12 | 0/0 | 0/0 | unchanged: no bundle list_runs call in log-only mode |
+| one_call_v2-ollama | log-only | 0/12 | 0/12 | 0/0 | 0/0 | unchanged: no bundle list_runs call in log-only mode |
+| agent_v1-gemini | log-only | 7/12 | 7/12 | 0/1 | 0/1 | unchanged: no bundle list_runs call in log-only mode |
+| agent_v1-ollama | log-only | 1/12 | 1/12 | 1/1 | 1/1 | unchanged: no bundle list_runs call in log-only mode |
+| agent_v2-gemini | log-only | 5/12 | 5/12 | 1/1 | 1/1 | unchanged: no bundle list_runs call in log-only mode |
+| agent_v2-ollama | log-only | 1/12 | 1/12 | 1/1 | 1/1 | unchanged: no bundle list_runs call in log-only mode |
+| hybrid_v1-gemini | log-only | 8/12 | 8/12 | 1/1 | 1/1 | unchanged: no bundle list_runs call in log-only mode |
+| hybrid_v1-ollama | log-only | 6/12 | 6/12 | 1/1 | 1/1 | unchanged: no bundle list_runs call in log-only mode |

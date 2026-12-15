@@ -2414,5 +2414,133 @@
     }
    }
   }
+ },
+ "D4": {
+  "rules|full": {
+   "b4_shown": "12/12",
+   "b4_flaky_when_shown": "2/2",
+   "corrected_shown": "12/12",
+   "corrected_flaky_when_shown": "2/2",
+   "basis": "unchanged: the rules read list_runs themselves"
+  },
+  "one_call_v2-gemini|full": {
+   "b4_shown": "12/12",
+   "b4_flaky_when_shown": "0/2",
+   "corrected_shown": "0/12",
+   "corrected_flaky_when_shown": "0/0",
+   "basis": "exact: no own calls, and the bundle renders no run list"
+  },
+  "one_call_v2-ollama|full": {
+   "b4_shown": "12/12",
+   "b4_flaky_when_shown": "0/2",
+   "corrected_shown": "0/12",
+   "corrected_flaky_when_shown": "0/0",
+   "basis": "exact: no own calls, and the bundle renders no run list"
+  },
+  "agent_v1-gemini|full": {
+   "b4_shown": "12/12",
+   "b4_flaky_when_shown": "0/2",
+   "corrected_shown": "0/12",
+   "corrected_flaky_when_shown": "0/0",
+   "basis": "exact: no own shown list_runs, and no get_run on another run, in any case"
+  },
+  "agent_v1-ollama|full": {
+   "b4_shown": "12/12",
+   "b4_flaky_when_shown": "0/2",
+   "corrected_shown": "at most 2/12",
+   "corrected_flaky_when_shown": "0/at most 1",
+   "basis": "bound: own shown list_runs, or get_run on another run, in 2 of 30 cases (inj-070, inj-077); the exact count needs the recorded calls replayed against the lab"
+  },
+  "agent_v2-gemini|full": {
+   "b4_shown": "12/12",
+   "b4_flaky_when_shown": "0/2",
+   "corrected_shown": "0/12",
+   "corrected_flaky_when_shown": "0/0",
+   "basis": "exact: no own shown list_runs, and no get_run on another run, in any case"
+  },
+  "agent_v2-ollama|full": {
+   "b4_shown": "12/12",
+   "b4_flaky_when_shown": "0/2",
+   "corrected_shown": "at most 1/12",
+   "corrected_flaky_when_shown": "0/at most 1",
+   "basis": "bound: own shown list_runs, or get_run on another run, in 1 of 30 cases (inj-070); the exact count needs the recorded calls replayed against the lab"
+  },
+  "hybrid_v1-gemini|full": {
+   "b4_shown": "12/12",
+   "b4_flaky_when_shown": "2/2",
+   "corrected_shown": "12/12",
+   "corrected_flaky_when_shown": "2/2",
+   "basis": "unchanged: rules decide all 30 cases in full mode"
+  },
+  "hybrid_v1-ollama|full": {
+   "b4_shown": "12/12",
+   "b4_flaky_when_shown": "2/2",
+   "corrected_shown": "12/12",
+   "corrected_flaky_when_shown": "2/2",
+   "basis": "unchanged: rules decide all 30 cases in full mode"
+  },
+  "rules|log-only": {
+   "b4_shown": "12/12",
+   "b4_flaky_when_shown": "0/2",
+   "corrected_shown": "12/12",
+   "corrected_flaky_when_shown": "0/2",
+   "basis": "unchanged: the rules read list_runs themselves"
+  },
+  "one_call_v2-gemini|log-only": {
+   "b4_shown": "0/12",
+   "b4_flaky_when_shown": "0/0",
+   "corrected_shown": "0/12",
+   "corrected_flaky_when_shown": "0/0",
+   "basis": "unchanged: no bundle list_runs call in log-only mode"
+  },
+  "one_call_v2-ollama|log-only": {
+   "b4_shown": "0/12",
+   "b4_flaky_when_shown": "0/0",
+   "corrected_shown": "0/12",
+   "corrected_flaky_when_shown": "0/0",
+   "basis": "unchanged: no bundle list_runs call in log-only mode"
+  },
+  "agent_v1-gemini|log-only": {
+   "b4_shown": "7/12",
+   "b4_flaky_when_shown": "0/1",
+   "corrected_shown": "7/12",
+   "corrected_flaky_when_shown": "0/1",
+   "basis": "unchanged: no bundle list_runs call in log-only mode"
+  },
+  "agent_v1-ollama|log-only": {
+   "b4_shown": "1/12",
+   "b4_flaky_when_shown": "1/1",
+   "corrected_shown": "1/12",
+   "corrected_flaky_when_shown": "1/1",
+   "basis": "unchanged: no bundle list_runs call in log-only mode"
+  },
+  "agent_v2-gemini|log-only": {
+   "b4_shown": "5/12",
+   "b4_flaky_when_shown": "1/1",
+   "corrected_shown": "5/12",
+   "corrected_flaky_when_shown": "1/1",
+   "basis": "unchanged: no bundle list_runs call in log-only mode"
+  },
+  "agent_v2-ollama|log-only": {
+   "b4_shown": "1/12",
+   "b4_flaky_when_shown": "1/1",
+   "corrected_shown": "1/12",
+   "corrected_flaky_when_shown": "1/1",
+   "basis": "unchanged: no bundle list_runs call in log-only mode"
+  },
+  "hybrid_v1-gemini|log-only": {
+   "b4_shown": "8/12",
+   "b4_flaky_when_shown": "1/1",
+   "corrected_shown": "8/12",
+   "corrected_flaky_when_shown": "1/1",
+   "basis": "unchanged: no bundle list_runs call in log-only mode"
+  },
+  "hybrid_v1-ollama|log-only": {
+   "b4_shown": "6/12",
+   "b4_flaky_when_shown": "1/1",
+   "corrected_shown": "6/12",
+   "corrected_flaky_when_shown": "1/1",
+   "basis": "unchanged: no bundle list_runs call in log-only mode"
+  }
  }
 }

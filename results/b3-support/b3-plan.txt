@@ -1,0 +1,428 @@
+B3 PLAN: phase-B evaluation on the 30 holdout cases (inj-061 to inj-090)
+=========================================================================
+
+Written 2026-12-12, at agent repo HEAD 5b3aa4e (lab submodule eaafe72 = ci-triage-lab v1.1).
+While writing this plan: no LLM call, no API call, no run of any predictor on any holdout case.
+Sources: docs/preregistration/phase-b.md (sealed by 38a97db, unchanged since) and
+docs/preregistration/phase-b-deviations.md (D1 v3, the runner change, K1, and D2 v3: how unresolved errors are
+scored and tested, decided 2026-12-12 before any B3 run).
+v1.0 figures come from the saved phase-A runs in results/ (60 cases each) and reports/d6a-*.md, d6b-agent-v1.md.
+
+Analysis script: scripts/b3_analysis.py (sha256 3700de40a8815d7b...), tests: tests/test_b3_analysis.py
+(sha256 4ee9e97e19569171...), with D2, committed and pushed in 113d602 on 2026-12-12, before any B3 run.
+CI must be green on 113d602 before run R1. The analysis report prints the script's sha256 in its header.
+
+
+0. ONE RESULTS ROOT, ONE DIRECTORY PER RUN
+------------------------------------------
+
+Every command below passes the same root: --out results\b3-holdout
+Each run then writes its own directory under that root, named by its runner (listed per run below).
+
+Why not a different --out root for every run: --out is the results ROOT, not the run's directory. Three
+sealed mechanisms read from that root, and separate roots would break all three:
+  a. the Gemini daily cap. The ledger is <out>\llm_call_ledger.json. With separate roots each run would get
+     its own fresh 450, and the cap would not hold across runs;
+  b. the agent run plan. agent_run refuses a full-mode run until the log-only run of the same backend under
+     the SAME root has all its cases scored. In a different root it would never find it;
+  c. hybrid_run. It reads rules and agent v2 from its own --out root.
+Why not the default results\: it holds the v1.0 runs under the same directory names. The runners would refuse
+them ("holds cases outside the selected case set"), and the two phases must not mix anyway.
+
+Every run's console output is also saved:  ... 2>&1 | Tee-Object -Append results\b3-holdout\logs\<id>.log
+Every command is run from the repo root, in PowerShell, with .\.venv\Scripts\python.exe (shortened to PY below).
+--mode is always given explicitly (llm_run's default is full). No run uses --daily-cap or --grader (defaults:
+the config's 450, grader v2.1).
+
+
+1. THE RUNS THE SEALED PLAN REQUIRES
+------------------------------------
+
+Sealed, section 3: "Five predictors: rules v1, one-call v2, agent v1, agent v2 and hybrid v1. Each LLM predictor
+runs on both backends (gemini-3.5-flash-lite, qwen3.5:4b), in both modes. For each backend and predictor,
+log-only runs before full; log-only is the headline condition. Rules v1 have no backend: they run once per
+mode. Hybrid v1 is computed from the rules and agent v2 runs."
+
+So: 2 rules runs + 12 LLM runs (3 predictors x 2 backends x 2 modes) + 4 hybrid computations (no model calls)
+= 18. Then one analysis.
+
+id  predictor    backend  mode      output directory (under results\b3-holdout\)
+--  -----------  -------  --------  --------------------------------------------
+R1  rules v1     -        log-only  rules-log-only\
+R2  rules v1     -        full      rules\
+G1  agent v2     gemini   log-only  agent_v2-gemini-log-only\
+G2  agent v1     gemini   log-only  agent_v1-gemini-log-only\
+G3  one-call v2  gemini   log-only  one_call_v2-gemini-log-only\
+G4  agent v2     gemini   full      agent_v2-gemini\
+G5  agent v1     gemini   full      agent_v1-gemini\
+G6  one-call v2  gemini   full      one_call_v2-gemini\
+O1  agent v2     ollama   log-only  agent_v2-ollama-log-only\
+O2  agent v1     ollama   log-only  agent_v1-ollama-log-only\
+O3  one-call v2  ollama   log-only  one_call_v2-ollama-log-only\
+O4  agent v2     ollama   full      agent_v2-ollama\
+O5  agent v1     ollama   full      agent_v1-ollama\
+O6  one-call v2  ollama   full      one_call_v2-ollama\
+H1  hybrid v1    gemini   log-only  hybrid_v1-gemini-log-only\     (from R1 + G1)
+H2  hybrid v1    ollama   log-only  hybrid_v1-ollama-log-only\     (from R1 + O1)
+H3  hybrid v1    gemini   full      hybrid_v1-gemini\              (from R2 + G4)
+H4  hybrid v1    ollama   full      hybrid_v1-ollama\              (from R2 + O4)
+A1  analysis     -        both      b3-analysis.md, b3-analysis.json
+
+Exact commands:
+
+R1  PY -m ci_triage.evaluation.run --predictor rules --cases holdout --mode log-only --out results\b3-holdout
+R2  PY -m ci_triage.evaluation.run --predictor rules --cases holdout --mode full --out results\b3-holdout
+
+G1  PY -m ci_triage.evaluation.agent_run --config configs\agent_v2.toml --backend gemini --cases holdout --mode log-only --out results\b3-holdout
+G2  PY -m ci_triage.evaluation.agent_run --config configs\agent_v1.toml --backend gemini --cases holdout --mode log-only --out results\b3-holdout
+G3  PY -m ci_triage.evaluation.llm_run --config configs\one_call_v2.toml --backend gemini --cases holdout --mode log-only --out results\b3-holdout
+G4  PY -m ci_triage.evaluation.agent_run --config configs\agent_v2.toml --backend gemini --cases holdout --mode full --out results\b3-holdout
+G5  PY -m ci_triage.evaluation.agent_run --config configs\agent_v1.toml --backend gemini --cases holdout --mode full --out results\b3-holdout
+G6  PY -m ci_triage.evaluation.llm_run --config configs\one_call_v2.toml --backend gemini --cases holdout --mode full --out results\b3-holdout
+
+O1  PY -m ci_triage.evaluation.agent_run --config configs\agent_v2.toml --backend ollama --cases holdout --mode log-only --out results\b3-holdout
+O2  PY -m ci_triage.evaluation.agent_run --config configs\agent_v1.toml --backend ollama --cases holdout --mode log-only --out results\b3-holdout
+O3  PY -m ci_triage.evaluation.llm_run --config configs\one_call_v2.toml --backend ollama --cases holdout --mode log-only --out results\b3-holdout
+O4  PY -m ci_triage.evaluation.agent_run --config configs\agent_v2.toml --backend ollama --cases holdout --mode full --out results\b3-holdout
+O5  PY -m ci_triage.evaluation.agent_run --config configs\agent_v1.toml --backend ollama --cases holdout --mode full --out results\b3-holdout
+O6  PY -m ci_triage.evaluation.llm_run --config configs\one_call_v2.toml --backend ollama --cases holdout --mode full --out results\b3-holdout
+
+H1  PY -m ci_triage.evaluation.hybrid_run --backend gemini --mode log-only --out results\b3-holdout
+H2  PY -m ci_triage.evaluation.hybrid_run --backend ollama --mode log-only --out results\b3-holdout
+H3  PY -m ci_triage.evaluation.hybrid_run --backend gemini --mode full --out results\b3-holdout
+H4  PY -m ci_triage.evaluation.hybrid_run --backend ollama --mode full --out results\b3-holdout
+    (hybrid_run has no --cases: it reads only the rules and agent v2 runs under the root, which are holdout runs.)
+
+A1  PY scripts\b3_analysis.py --results results\b3-holdout [--model-output-error RUN:CASE ...]
+
+A resume is always the identical command with --resume added at the end.
+
+Not required by the sealed plan, and not part of B3: the oracle, constant and random sanity runs. (The oracle
+already ran in the B1d sanity tests.)
+
+
+2. EXPECTED CALLS AND TIME
+--------------------------
+
+v1.0 averages per case (60 cases), from the saved runs. "Attempts" is what the daily cap counts: retries and
+repairs included.
+
+run (v1.0)              model calls/case  attempts/case  wall time/case  max case
+one-call v2, G log-only      1.00          1.12 (67/60)*      6.3 s         13 s
+one-call v2, G full          1.00          1.30 (78/60)       8.0 s         24 s
+agent v1, G log-only         3.23          3.25 (195/60)     19.3 s         63 s
+agent v1, G full             1.93          1.93 (116/60)     11.3 s         42 s
+one-call v2, O log-only      1.00          1.00              50.6 s         85 s
+one-call v2, O full          1.00          1.00              51.2 s         85 s
+agent v1, O log-only         6.33          6.33              155.1 s        492 s
+agent v1, O full             6.33          6.40              177.4 s        478 s
+* includes the attempt of inj-057's api_error, re-run by --resume (d6a report: the ledger counted 67).
+
+Agent v2 has no v1.0 run, so its estimate is agent v1's average (same 8 turns and one repair call).
+Its ceiling without retries is 9 calls per case (8 turns + 1 repair; change d's error turn is one of the 8),
+so 270 per 30-case run. Change c (the answer after the second repeated call) should cut turns, mainly on
+Ollama, where agent v1 ran to the limit in 39-43 of 60 cases. Change a may add repairs. The v1 average is the
+best estimate available, and the ceiling is what the schedule protects against.
+
+Estimate for 30 holdout cases = 30 x the v1.0 average:
+
+id  run                      attempts (estimate / ceiling w/o retries)   time (estimate / ceiling)
+G1  agent v2 G log-only        98 / 270                                  ~10 min / ~30 min
+G2  agent v1 G log-only        98 / 270                                  ~10 min
+G3  one-call v2 G log-only     34 / 60                                   ~3 min
+G4  agent v2 G full            58 / 270                                  ~6 min / ~30 min
+G5  agent v1 G full            58 / 270                                  ~6 min
+G6  one-call v2 G full         39 / 60                                   ~4 min
+    Gemini total              ~385 attempts                              ~40 min of runs
+O1  agent v2 O log-only       ~190 calls                                 ~78 min / ~4 h (30 x 492 s)
+O2  agent v1 O log-only       ~190 calls                                 ~78 min
+O3  one-call v2 O log-only      30 calls                                 ~25 min
+O4  agent v2 O full           ~192 calls                                 ~89 min / ~4 h
+O5  agent v1 O full           ~192 calls                                 ~89 min
+O6  one-call v2 O full          30 calls                                 ~26 min
+    Ollama total              ~825 calls                                 ~6.4 h of local compute
+R1, R2, H1-H4, A1: no model calls; seconds to a minute each (A1 replays the recorded history calls offline).
+
+Gemini time is set by the pacing (10 requests per minute = at least 6 s between attempts), plus latency
+(mean 1.1-1.6 s per call in D6b). The Ollama times hold only for the same laptop (Intel 12 threads, 25.4 GB
+RAM, MX570 2 GiB with 0.17 GB of the model in VRAM), num_ctx 16384 for the agents, 8192 for one-call.
+
+2a. Gemini: days under the 450-per-day cap (Pacific day)
+
+The cap counts attempts per Pacific-time day. In December that is PST, UTC-8: a Pacific day runs from
+08:00 UTC to 07:59 UTC the next day. (The laptop clock is on GMT = UTC.)
+
+All six runs would fit in one day at the estimate (~385 of 450). They are spread over 2 days anyway, with a
+third day held in reserve:
+  - agent v2 has never run, and its ceiling (270 per run) is 2.8x the estimate;
+  - a cap stop in the middle of a case throws that case's calls away: it is re-run whole the next day;
+  - the two runs of each primary test (G1 + G2) should run on the same day, back to back.
+
+Start rule: start a Gemini run only if the ledger leaves at least twice its estimate for the day
+(G1 196, G2 196, G3 68, G4 116, G5 116, G6 78). Otherwise it starts at the next Pacific day, so no run
+spans two days unless a cap stop forces it.
+  (Remaining for today: 450 minus the attempts the ledger results\b3-holdout\llm_call_ledger.json records for today.)
+
+Day 1 (Pacific day D, start after 08:00 UTC):
+  R1, R2 (no LLM)
+  G1  agent v2  log-only   ~98   (ceiling 270)
+  G2  agent v1  log-only   ~98   start only if >= 196 left
+  G3  one-call  log-only   ~34   start only if >= 68 left
+  day total ~230 (with G1 at its ceiling: ~402, still under 450)
+Day 2 (D+1):
+  G4  agent v2  full       ~58   (ceiling 270)
+  G5  agent v1  full       ~58   start only if >= 116 left
+  G6  one-call  full       ~39   start only if >= 78 left
+  day total ~155 (G4 at its ceiling: ~367)
+Day 3 (D+2): reserve. Any run that was not started or was stopped by the cap, then the --resume passes for
+  api_error cases (section 3).
+Expected Gemini time per day: under 30 min at the estimate, at most ~1.5 h at the ceilings.
+
+Gemini runs are strictly one at a time: each process has its own pacer (two at once would exceed 10 per
+minute), and the ledger file has no lock.
+
+2b. Ollama: local time (no cap)
+
+Day 1, after R1 and R2 (can overlap the Gemini runs, as in D6b: Gemini is hosted, so they share only the
+local CPU):
+  O1  agent v2  log-only   ~78 min
+  O2  agent v1  log-only   ~78 min     (right after O1: the P2 pair on the same server version)
+  O3  one-call  log-only   ~25 min
+  ~3.0 h
+Day 2:
+  O4  agent v2  full       ~89 min
+  O5  agent v1  full       ~89 min
+  O6  one-call  full       ~26 min
+  ~3.4 h
+Ollama runs are strictly one at a time (one GPU, and the timings are a secondary metric).
+Worst case, if every agent case took as long as the longest v1.0 case: ~4 h per agent run, ~17 h in all.
+
+
+3. ORDER OF RUNS, AND WHAT HAPPENS ON ERRORS
+--------------------------------------------
+
+3a. Order
+
+  0. Pre-flight checks (section 5). Commit the analysis script first; it must predate R1.
+  1. R1, R2: rules v1. No model, deterministic, and needed by every hybrid.
+  2. Log-only, the headline condition, before any full run on either backend:
+     Gemini G1, G2, G3 (day 1);  Ollama O1, O2, O3 (day 1).
+     Agent v2 runs before agent v1 on each backend: it is the larger unknown in calls and time, so its cost is
+     known before the pair's second run starts. The two runs of P1 (G1, G2) and of P2 (O1, O2) run back to back.
+  3. Full: Gemini G4, G5, G6 (day 2);  Ollama O4, O5, O6 (day 2).
+     The agent runners enforce log-only before full per backend (the sealed [[run]] plan in each config).
+     For one-call the order is ours to keep: the sealed rule is "for each backend and predictor, log-only runs
+     before full".
+  4. The api_error passes (3b), on each run, before the hybrid that uses it.
+  5. H1-H4, once R1/R2 and the agent v2 run of the same mode and backend are final.
+  6. A1, the analysis, once all 14 runs are final. The analysis is fixed before R1, so a score seen on the
+     way cannot change it. (R1/R2 print the rules' accuracy at the end, and every summary.md holds scores;
+     the LLM runners print only each case's status.) No decision about the remaining runs is taken from a
+     score: only from statuses, calls and the cap.
+
+3b. Errors. The sealed rules, quoted (phase-b.md, section 3, "Scoring"):
+
+  "invalid_output counts as wrong."
+  "An api_error is re-run with `--resume` at most twice. If it persists, it is diagnosed as in D6b:
+    - if the cause is model output the server cannot parse, the case counts as invalid_output;
+    - otherwise the run is reported on n - k cases, plus a conservative 30-case figure counting those cases
+      as wrong."
+
+  Agent v2 handles some of these errors itself (section 2):
+  a. "A turn with neither a tool call nor a submission is answered with the repair message once, asking for
+     `submit_diagnosis`. A submission that fails validation also gets one repair call, with the errors.
+     Still no valid diagnosis: invalid_output, scored as wrong."
+  d. "A server error that says the server could not parse the model's tool call is not retried. [...]
+     The first time it happens in a case, the error is shown to the model once, as an error turn that counts
+     as a turn. A second time in the same case: invalid_output. Other errors keep the v1 retry rules."
+  Unchanged: "models, temperature 0, seed 42, 1,536 output tokens, 8 turns and one repair call."
+
+  Retry rules (sealed configs): max_tries = 5 attempts per model call, backoff 5 s doubling to at most 60 s.
+  Retried statuses: [429, 500, 503, 504] for agent v1 and v2, [429, 503, 504] for one-call v2 (so a 500 is an
+  api_error at once there, as inj-057 was in D6a). A client-side timeout counts as 504
+  (timeout_s: Gemini 120, Ollama 600).
+
+  What we do, per error type:
+
+  invalid_output
+    Nothing. It is recorded, scored as wrong, and never re-run.
+
+  api_error (a call still failing after its retries): D2 classifies it into one of two kinds
+    Pass 1 is the run itself. Once the run has finished, its summary lists any api_error cases.
+    Before every --resume pass, copy the run's cases.jsonl to cases.pass<N>.jsonl in the same directory
+    (--resume rewrites the file, and D6b lost its earlier passes' records this way).
+    Pass 2: the same command + --resume. It re-runs only the api_error cases (and any cases not yet run).
+    Pass 3: once more, if any remain.
+    Then classify each remaining case from the attempt_errors in its records and, for Ollama, the server log
+    (%LOCALAPPDATA%\Ollama\server*.log):
+      - MODEL-OUTPUT ERROR (D2 rule 1): the same error on every attempt in all 3 passes, and the error is
+        about the model's own output (e.g. D6b inj-024: the qwen3.5 tool-call parser's 500). It counts as
+        wrong (invalid_output) on all 30 cases. It is passed to the analysis as
+        --model-output-error <run dir>:<case>, and the report lists it with its evidence. No further pass.
+      - INFRASTRUCTURE ERROR (D2 rule 2): network, quota, timeouts, transient server errors. It is never
+        scored. Keep resuming (pass 4, 5, ...) until the case succeeds, waiting out the cause first
+        (the next Pacific-day reset for quota, a working server for Ollama). If one is still unresolved
+        at the end of B3, a test using that run is significant only if p < 0.0125 both on the cases both
+        runs scored and on all 30 with it counted as wrong. The report says so.
+      - Anything not classified as a model-output error is treated as infrastructure.
+    A --resume pass counts toward a case's passes only if it re-runs that case.
+    Hybrid v1 inherits agent v2's api_error, and its kind, on the cases where agent v2 decides (rule 7).
+    Edge case (D2): if a run holds a model-output error after its 3 passes AND an infrastructure error that
+    needs a 4th pass, that pass would re-run the model-output case too. Stop and record a deviation first.
+
+  quota: our daily cap (450 attempts per Pacific day, config daily_call_cap)
+    Sealed config: "attempts per Pacific-time day, retries and repairs included". The runner "stops cleanly"
+    before the next attempt. The case in progress is not recorded and is re-run whole. Resume on the next
+    Pacific day with the same command + --resume. This is not an api_error at all.
+
+  quota: the server's own limit (HTTP 429 RESOURCE_EXHAUSTED from Gemini)
+    It is retried within the 5 attempts. If those all fail, the case is an api_error of the infrastructure
+    kind (D2 rule 2): resumed until it succeeds. If 2 cases in a row end in api_error with a 429, stop the
+    run (Ctrl+C) and resume only after the next Pacific-day reset.
+
+  transport / server down (Ollama not running, connection refused, repeated timeouts)
+    Infrastructure (D2 rule 2). If 2 cases in a row end in api_error with the same transport error, stop the
+    run. Fix the server without changing its version or model, then resume until the cases succeed.
+
+  process interrupted (Ctrl+C, crash, sleep, reboot)
+    Finished cases are kept (each is appended when done). The case in progress was never recorded: it is
+    re-run whole by --resume. Not an api_error.
+
+  model or server version changes mid-B3 (Gemini model_version is not "gemini-3.5-flash-lite", or the Ollama
+  server version or the weights digest changes)
+    Stop. Do not mix versions inside a run or inside a primary-test pair. Record it as a deviation (D2) in
+    phase-b-deviations.md before anything else is run.
+
+  A gap the sealed plan does not cover (flagged now, before any run)
+    agent_run refuses a full-mode run until the log-only run of the same backend has all 30 cases SCORED.
+    Under D2, infrastructure errors are resumed until they succeed, so only a model-output error can block
+    here. A model-output error in G1, G2, O1 or O2 stays api_error in cases.jsonl (it is counted as wrong
+    only in the analysis), so it blocks G4, G5, O4 or O5. If it happens: stop. Record it as the next
+    deviation and decide there, before any workaround. Never edit a config, the plan or the code ad hoc.
+    Likelihood: low. Agent v2 handles parse errors in code (change d), and agent v1 had no api_error in
+    its two log-only v1.0 runs.
+
+  Never during B3: editing configs, prompts or code; --daily-cap or --grader overrides; deleting or moving a
+  run directory to "start over" (a fresh start of a run with results would be an unplanned re-run).
+
+
+4. THE ANALYSIS (scripts/b3_analysis.py, fixed and committed before any B3 run)
+-------------------------------------------------------------------------------
+
+Primary tests, exactly as sealed: "Each is an exact two-sided McNemar test on category correctness,
+log-only mode, Bonferroni over the 4 (alpha = 0.0125 each)":
+
+  P1  agent v2 vs agent v1   Gemini     G1 vs G2
+  P2  agent v2 vs agent v1   Ollama     O1 vs O2
+  P3  hybrid v1 vs rules v1  Gemini     (R1 + G1) vs R1
+  P4  hybrid v1 vs rules v1  Ollama     (R1 + O1) vs R1
+
+  p = min(1, 2 x P(X <= min(b, c))), X ~ Binomial(b + c, 1/2), where b and c are the discordant counts.
+  It is the same formula as D7. The tests check it against phase A's published p-values and against the
+  sealed power table (0/1/2/3 losses need 8/10/13/15 wins).
+  In P3/P4 the hybrid and the rules agree on every case where rules 1-6 fire. So only the rule-7 fallback
+  cases can be discordant.
+
+  Errors, by D2 (phase-b-deviations.md, decided before any B3 run):
+    1. The primary test is over all 30 cases, with every model-output error counted as wrong, as in phase A.
+    2. If an infrastructure error is still unresolved in either run of a pair, the test is computed twice:
+       (i) over the cases both runs scored (n - k), and (ii) over all 30 with the unresolved error counted
+       as wrong. It is significant only if BOTH give p < 0.0125, and the report says so.
+    3. The complete-case version (only cases with no api_error of either kind in either run) is always
+       reported next to it, marked "reported only". It never decides.
+  Sealed reminder, printed with the table: "a non-significant primary test is not evidence of no effect".
+
+  Hybrid v1 is recomputed in the analysis from the rules and agent v2 runs, with predictors.hybrid.rules_decide
+  (the same function hybrid_run uses). A saved hybrid_v1 run must agree with it case for case, or the
+  analysis refuses to run. The tests check this against the real hybrid_run on synthetic runs.
+  The analysis also refuses if any of the 14 runs is missing, or if a run does not hold exactly the 30
+  holdout cases, each once, graded by grader v2.1.
+
+Secondary: exploratory, "reported without significance claims" (the sealed list, and the table for each):
+  - full mode: every table below in both modes, plus P1-P4's four comparisons in full mode;
+  - every other pair: all 36 pairs of the 9 conditions per mode (32 in log-only, the 4 primary ones excluded),
+    with discordant counts and the unadjusted exact p, labelled as descriptive only;
+  - category accuracy and macro-F1 per condition, with 95% Wilson intervals and n - k where it applies;
+  - per-category recall (6 categories x 9 conditions);
+  - localisation (suspect file), failing step, exact fix over restore-type cases, grounding (cases), quote
+    rules followed (cases), Brier;
+  - tokens in/out per case, model calls and attempts, wall time mean/max, turns, the agents' own tool calls,
+    repeated calls; for agent v2, answered by submit_diagnosis vs schema, repeat_forced, unparseable tool
+    calls; for hybrid, decided by rules vs agent v2 (and its cost: the rules, plus agent v2 on the cases it
+    decides);
+  - same-commit reruns and flaky recall: flaky correct with a rerun (2 cases) vs without (3); other categories
+    with a rerun (10) vs without (15); in how many of the 12 rerun cases a list_runs/get_run result the
+    predictor saw listed the rerun (its recorded calls replayed offline on the lab); flaky correct when shown.
+  Conditions = rules v1 + {one-call v2, agent v1, agent v2, hybrid v1} x {Gemini, Ollama} = 9.
+
+Outputs: results\b3-holdout\b3-analysis.md (every table) and b3-analysis.json (the primary tests).
+The B3 report in reports\ is written from these afterwards, with K1 (baseline jobs) and D1 reported beside it.
+
+Tested on synthetic data only (tests/test_b3_analysis.py, 26 tests). No holdout result exists.
+
+
+5. PRE-FLIGHT CHECKS (to run later, before R1; none was run for this plan)
+---------------------------------------------------------------------------
+
+Repo and sealed files
+  [ ] git status clean; HEAD is the analysis-script commit (or a later docs-only commit); CI green on it.
+  [ ] git submodule status: lab at eaafe723b47466455c2507e20d2ba150a92a6fcd (v1.1);
+      git -C lab rev-parse --is-shallow-repository = false.
+  [ ] Sealed files unchanged since their seal:
+        git diff --quiet 38a97db HEAD -- docs/preregistration/phase-b.md
+        git diff --quiet aa9cd25 HEAD -- configs/agent_v2.toml prompts/agent_v2.md
+        git diff --quiet 9c13c4b HEAD -- configs/agent_v1.toml
+        git diff --quiet ecc9452 HEAD -- configs/one_call_v2.toml prompts/one_call_v2.md
+      and the sha256 each run prints at start equals:
+        configs/agent_v1.toml    6923a11809bccb7e   prompts/agent_v1.md    87b633e93edbc9bd
+        configs/agent_v2.toml    f063c715a1ac9bc1   prompts/agent_v2.md    0ff716dfec7507e1
+        configs/one_call_v2.toml 74f39cba5f5eb95e   prompts/one_call_v2.md a9934294e8caff4f
+  [ ] pytest, full suite, offline, no key: 0 failed.
+  [ ] results\b3-holdout\ does not exist yet; create results\b3-holdout\logs\.
+
+Python environment (record every version; any change from D6b is reported)
+  [ ] Python 3.11.9; pip show langgraph (must be 1.2.17, pinned), langchain-core (D6b 1.7.6),
+      google-genai (2.34.0), ollama client (0.6.3), pydantic (2.14.1).
+  [ ] tzdata works: PY -c "from zoneinfo import ZoneInfo; ZoneInfo('America/Los_Angeles')"
+      (the ledger's Pacific day depends on it).
+
+Gemini
+  [ ] GEMINI_API_KEY is set (Test-Path Env:GEMINI_API_KEY; never print it).
+  [ ] gemini-3.5-flash-lite is still listed and not deprecated (a models.get call, no generation), and
+      thinking_level "minimal" is still accepted.
+  [ ] model_version: on G1's first case, every llm_calls[].model_version = "gemini-3.5-flash-lite".
+      If not: stop (section 3b).
+  [ ] Quota left: in AI Studio, the key's project limits for gemini-3.5-flash-lite: requests per day >= the
+      day's plan (>= 450 to be safe), requests per minute >= 10, today's usage ~0 (no other app on the key).
+  [ ] Our ledger: results\b3-holdout\llm_call_ledger.json absent before G1, then 0 used for today;
+      results\llm_call_ledger.json (the phase-A ledger) has no entry for today, and nothing else is calling
+      Gemini that Pacific day.
+  [ ] The Pacific date and time now, and the hours until the next 08:00 UTC reset.
+
+Ollama
+  [ ] Server version = 0.40.21 for all six Ollama runs (K2 in phase-b-deviations.md; D6b used 0.40.16).
+      Check ollama --version and GET http://localhost:11434/api/version before and after every Ollama run,
+      and in every record's environment. No upgrade or downgrade during B3.
+  [ ] Automatic updates off: the Ollama app's auto_update_enabled setting = 0 (it was 1 on 2026-12-12).
+  [ ] The staged 0.40.22 installer (%LOCALAPPDATA%\Ollama\updates_v2\3039692b...\OllamaSetup.exe, downloaded
+      2026-12-12 18:00 UTC) cannot run: on 2026-12-07 a staged installer ran silently at the next app start.
+      Do not quit, restart or reboot the Ollama app during B3 until this is settled.
+  [ ] Model: ollama list shows qwen3.5:4b with id d8b0f5e9760c; ollama show qwen3.5:4b: 4.2B, Q4_K_M.
+  [ ] num_ctx: the configs pass 16384 (agent v1, agent v2) and 8192 (one-call v2) on every request. Record
+      the OLLAMA_* environment variables (OLLAMA_CONTEXT_LENGTH, OLLAMA_NUM_PARALLEL, OLLAMA_KV_CACHE_TYPE,
+      OLLAMA_FLASH_ATTENTION) and compare them with D6b. After the first case of O1, ollama ps shows the
+      model with context 16384 (8192 in O3/O6).
+  [ ] ollama ps is empty before each run (no other model holding the 2 GiB GPU).
+  [ ] Same hardware as D6b (MX570 2 GiB, 25.4 GB RAM, 12 threads). Each record also stores it.
+
+chars_per_token (agent v2, change e)
+  [ ] configs/agent_v2.toml as loaded: [context.chars_per_token] gemini = 1.80, ollama = 1.50,
+      use_server_count = true:
+        PY -c "from ci_triage.agent.config import load_agent_config as l; c=l('configs/agent_v2.toml').config.context; print(c.chars_per_token, c.use_server_count)"
+  [ ] They reproduce from the v1.0 data, offline:
+        PY -m pytest tests/test_agent_v2.py -k chars_per_token   (must PASS, not skip: results\agent_v1-* present)
+  [ ] Agent v1 and one-call v2 keep chars_per_token = 3.0 (sealed, unchanged).
+
+Machine
+  [ ] On mains power; sleep and hibernate off for the day's runs (~3-3.5 h of Ollama); no other heavy load;
+      enough free disk for results.

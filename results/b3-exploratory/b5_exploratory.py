@@ -1,10 +1,11 @@
-"""B5: exploratory analysis E1-E5, and post-hoc E6-E7, of the frozen B3 holdout runs (plan: plan.md beside this file).
+"""B5: exploratory analysis E1-E5, post-hoc E6-E7, and the D4 correction (added 2026-12-15) of the frozen B3 holdout
+runs (plan: plan.md beside this file).
 
     python results/b3-exploratory/b5_exploratory.py
 
 Exploratory, not pre-registered, no p-values. Reads results/b3-holdout/*/cases.jsonl only (never
 cases.pass1.jsonl, never lab/), and for E7 the sealed B4 report's list of passing same-commit reruns
-(results/b3-analysis/b3-analysis.md), with plain json; no model, API, tool or replay call. Writes only into this
+(results/b3-analysis/b3-analysis.md), and for D4 that report's same-commit rerun tables, with plain json; no model, API, tool or replay call. Writes only into this
 script's own folder: b5-exploratory.md and b5-exploratory.json.
 """
 
@@ -472,8 +473,90 @@ def e7() -> tuple[list[str], dict]:
     return lines, data
 
 
+# -- D4: "rerun shown", corrected after the fact (added 2026-12-15) ------------------------
+
+_B4_RERUN_ROW = re.compile(r"^\| (?P<cond>[^|]+?) \| [^|]+ \| [^|]+ \| [^|]+ \| [^|]+ \| (?P<shown>\d+/\d+) \| "
+                           r"(?P<flaky>\d+/\d+) \|$")
+B4_NAMES = {"rules v1": "rules", **{f"{p}, {b.capitalize()}": f"{k}-{b}" for p, k in
+                                     (("one-call v2", "one_call_v2"), ("agent v1", "agent_v1"),
+                                      ("agent v2", "agent_v2"), ("hybrid v1", "hybrid_v1")) for b in BACKENDS}}
+HISTORY = ("list_runs", "get_run")
+
+
+def b4_rerun_table(mode: str) -> dict[str, tuple[str, str]]:
+    text = (HERE.parent / "b3-analysis" / "b3-analysis.md").read_text(encoding="utf-8")
+    section = text.split(f"### Same-commit reruns and flaky recall, {mode}", 1)[1].split("\n### ", 1)[0]
+    rows = {}
+    for line in section.splitlines():
+        if m := _B4_RERUN_ROW.match(line):
+            rows[B4_NAMES[m["cond"]]] = (m["shown"], m["flaky"])
+    assert len(rows) == 9, (mode, rows)
+    return rows
+
+
+def own_history_cases(rows: list[dict]) -> list[str]:
+    """Cases where the agent itself made a shown list_runs call, or a shown get_run on a run other than the
+    triaged one (the bundle's get_run of the triaged run lists no rerun: one-call log-only shows 0/12)."""
+    out = []
+    for r in rows:
+        runs = bundle_facts(r["user_message"])["runs_in_bundle"]
+        triaged = runs[0]["run_id"] if runs else None
+        for t in r["tool_calls"]:
+            if not t.get("shown", True) or t["name"] not in HISTORY:
+                continue
+            rid = t["arguments"].get("run_id") if isinstance(t["arguments"], dict) else None
+            if t["name"] == "list_runs" or str(rid) != str(triaged):
+                out.append(r["case_id"])
+                break
+    return out
+
+
+def d4() -> tuple[list[str], dict]:
+    passing = b4_passing_reruns()
+    data, rows_out = {}, []
+    for mode in MODES:
+        b4 = b4_rerun_table(mode)
+        for name in ("rules", *(f"{p}-{b}" for p in LLM_PREDICTORS + ("hybrid_v1",) for b in BACKENDS)):
+            shown, flaky = b4[name]
+            if name == "rules" or (name.startswith("hybrid_v1") and mode == "full"):
+                corrected, flaky_c, how = shown, flaky, "unchanged: the rules read list_runs themselves"
+                if name.startswith("hybrid_v1"):
+                    how = "unchanged: rules decide all 30 cases in full mode"
+            elif mode == "log-only":
+                corrected, flaky_c, how = shown, flaky, "unchanged: no bundle list_runs call in log-only mode"
+                if name.startswith("agent"):  # consistency: B4's count cannot exceed the agent's own history calls
+                    assert int(shown.split("/")[0]) <= len(own_history_cases(RUNS[mode][name])), (name, shown)
+            elif name.startswith("one_call_v2"):
+                corrected, flaky_c, how = "0/12", "0/0", "exact: no own calls, and the bundle renders no run list"
+            else:
+                own = own_history_cases(RUNS[mode][name])
+                own_flaky = [c for c in own if c in passing]
+                corrected = f"at most {min(12, len(own))}/12" if own else "0/12"
+                flaky_c = f"0/at most {len(own_flaky)}" if own_flaky else "0/0"
+                how = (f"bound: own shown list_runs, or get_run on another run, in {len(own)} of 30 cases "
+                       f"({', '.join(own)}); the exact count needs the recorded calls replayed against the lab"
+                       if own else "exact: no own shown list_runs, and no get_run on another run, in any case")
+            data[f"{name}|{mode}"] = dict(b4_shown=shown, b4_flaky_when_shown=flaky, corrected_shown=corrected,
+                                          corrected_flaky_when_shown=flaky_c, basis=how)
+            rows_out.append([name, mode, shown, corrected, flaky, flaky_c, how])
+    lines = ["## D4: \"rerun shown\", corrected after the fact (added 2026-12-15)", "",
+             "**Corrected after the fact; not pre-registered; no p-values.** The sealed analysis "
+             "(`results/b3-analysis/b3-analysis.md`, unchanged) counts an LLM candidate's bundle calls as calls whose "
+             "output it saw. In full mode the bundle calls `list_runs` to find the diff's baseline, but "
+             "`predictors/llm_once.py` does not render that output in the prompt, so the sealed full-mode column "
+             "overstates what the model saw. This table counts only output the model was shown: for one-call, "
+             "nothing (exact); for the agents, their own shown `list_runs` calls and `get_run` calls on a run other "
+             "than the triaged one. The frozen records keep no tool outputs, and the B5 plan excludes replay, so "
+             "for the agents the corrected value is an upper bound. Rules, the log-only column and the primary "
+             "tests are unaffected (phase-b-deviations.md, D4).", "",
+             *table(["candidate", "mode", "rerun shown, sealed", "rerun shown, corrected", "flaky correct when "
+                     "shown, sealed", "flaky correct when shown, corrected", "basis"], rows_out), ""]
+    return lines, data
+
+
 def main() -> None:
-    parts = [("E1", e1()), ("E2", e2()), ("E3", e3()), ("E4", e4()), ("E5", e5()), ("E6", e6()), ("E7", e7())]
+    parts = [("E1", e1()), ("E2", e2()), ("E3", e3()), ("E4", e4()), ("E5", e5()), ("E6", e6()), ("E7", e7()),
+             ("D4", d4())]
     md = ["# B5: exploratory analysis of the B3 holdout runs", "",
           "**Exploratory, not pre-registered, no p-values.** Plan: `plan.md` (committed before this was computed). "
           "Inputs: the frozen `results/b3-holdout/*/cases.jsonl` (30 cases each, every case scored; one "
