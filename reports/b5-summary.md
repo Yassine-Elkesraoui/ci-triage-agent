@@ -1,4 +1,4 @@
-# B5: Phase B results and limitations (draft)
+# Phase B: holdout results for CI failure triage (draft)
 
 This page is built only from committed files. No model was called and no predictor was run for it. Its
 sources:
@@ -6,29 +6,40 @@ sources:
 - `results/b3-exploratory/b5-exploratory.md` and `.json`: the exploratory (E1-E5) and post-hoc (E6-E7)
   analysis, with its plan in `results/b3-exploratory/plan.md`.
 
-Sections 2, 6, 7 and 8 also quote the sealed plan, the deviations record and the run notes. Each of those
-files is named where it is used.
+Sections 2, 7, 8 and 9 also quote the sealed plan, the deviations record and the run notes. Section 4's
+comparison with phase A quotes phase A's committed report. Each of those files is named where it is used.
+Figures marked "computed after the fact" were computed for this report from the sources above.
 
 ## 1. Summary
 
+Phase B scored 5 candidates on 30 CI failures none of them had seen, 5 in each of 6 categories, on 2 models
+and in 2 modes, under a plan sealed before the runs.
+
 None of the 4 pre-registered tests was significant at α = 0.0125.
 - **Agent v2 vs agent v1** (log-only, 30 holdout cases). Agent v2 was right on 23/30 cases with both
-  models. Agent v1 was right on 24/30 with Gemini (P1, 1 / 2 discordant cases, p = 1) and on 25/30 with
-  Ollama (P2, 1 / 3, p = 0.625).
-- **Hybrid v1 vs rules v1.** Hybrid v1 was right on 25/30 with both models, rules v1 on 19/30. P3 and P4
-  each had 6 / 0 discordant cases, p = 0.0312.
+  models.
+  - P1, Gemini: agent v1 right on 24/30; 1 / 2 discordant cases, p = 1, not significant at 0.0125.
+  - P2, Ollama: agent v1 right on 25/30; 1 / 3, p = 0.625, not significant at 0.0125.
+- **Hybrid v1 vs rules v1.** Hybrid v1 was right on 25/30 with both models, rules v1 on 19/30.
+  - P3, Gemini: 6 / 0 discordant cases, p = 0.0312, not significant at 0.0125.
+  - P4, Ollama: 6 / 0, p = 0.0312, not significant at 0.0125. These are the same 6 cases as P3 (section 3).
 - **Errors.** No run had an api_error. One invalid_output (agent v1, Ollama, inj-071) is counted as wrong.
   So the D2 complete-case version covers the same 30 cases and gives the same results.
 - **Power.** 30 cases give low power. A non-significant test here is not evidence of no effect.
-- **Descriptive results.** In full mode, rules v1 was right on 30/30. In log-only mode, every candidate
-  missed the four flaky cases inj-066 to inj-069.
+- **Descriptive results.**
+  - In full mode, rules v1 was right on 30/30. That reflects the benchmark design more than triage skill
+    (section 8, limitation 3).
+  - In log-only mode, every candidate missed the four flaky cases inj-066 to inj-069.
+  - In log-only mode, the agents were within two cases of one-call v2 on the same model: one case more for
+    agent v1 on Ollama, one or two fewer otherwise. They used about 9 to 25 times its input tokens per case,
+    and the hybrid about 7 times (section 4, cost table; ratios computed after the fact).
 - **Status of the rest.** Everything after section 3 is description, exploratory analysis or post-hoc
   analysis, and none of it is a test.
 
 ## 2. Setup
 
 **Plan.** `docs/preregistration/phase-b.md`, sealed by commit `38a97db` and not edited since. Departures from
-it are in `docs/preregistration/phase-b-deviations.md` (section 6 below).
+it are in `docs/preregistration/phase-b-deviations.md` (section 7 below).
 
 **Holdout.** 30 new cases, `inj-061` to `inj-090`, from ci-triage-lab v1.1 (`lab/` at `eaafe72`, tag `v1.1`).
 - **Categories.** There are 6, with 5 cases each: real_regression, flaky, dependency, environment, timeout
@@ -55,7 +66,8 @@ Change f (the replay shows same-commit reruns to `list_runs` and `get_run`) appl
 - `gemini-3.5-flash-lite`, hosted;
 - `qwen3.5:4b` on Ollama, local.
 
-All runs used temperature 0, seed 42, at most 1,536 output tokens, 8 turns and one repair call.
+All LLM runs used temperature 0, seed 42, at most 1,536 output tokens and one repair call. The agents also had
+at most 8 turns.
 
 **Modes (2).**
 - **Log-only** is the headline condition: no diff, and files only at the commit under triage.
@@ -89,8 +101,9 @@ complete-case version leaves out every case with an api_error of either kind in 
 and never decides.
 
 No run holds an api_error, so the two versions cover the same 30 cases. The analysis was run without
-`--model-output-error` (`results/b3-analysis/notes.md`, A1). The one invalid_output, agent v1 Ollama
-inj-071, is in P2's agent v1 run and counts as wrong. Section 6 gives the decision.
+`--model-output-error`, the option that names an api_error case as a model-output error, because no case
+needed it (`results/b3-analysis/notes.md`, A1). The one invalid_output, agent v1 Ollama inj-071, is in P2's
+agent v1 run and counts as wrong. Section 7 gives the decision.
 
 **Discordant cases.**
 
@@ -103,8 +116,12 @@ inj-071, is in P2's agent v1 run and counts as wrong. Section 6 gives the decisi
 
 Source: `results/b3-analysis/b3-analysis.md`, "Discordant cases".
 
-**Power.** The sealed power table (section 7) shows that p < 0.0125 needs at least 8 discordant cases, all
-going one way. P3 and P4 had 6.
+**Power.** The sealed power table (section 8) shows that p < 0.0125 needs at least 8 discordant cases, all
+going one way. P3 and P4 had 6 each.
+
+**P3 and P4 are not independent.** They have the same 6 discordant cases (inj-070, inj-073, inj-076 to
+inj-079). The rules decide every other case in both hybrids, and on these 6 the Gemini and Ollama agents
+gave the same right answers. So P3 and P4 must not be read together as 12 / 0.
 
 ## 4. Descriptive results (not tests)
 
@@ -127,6 +144,27 @@ are not repeated here, and support no claim of a difference.
 | hybrid v1, Ollama | 25/30 (83.3%) | 66%-93% | 30/30 (100.0%) | 89%-100% |
 
 Source: `results/b3-analysis/b3-analysis.md`, "Category accuracy, log-only" and "Category accuracy, full".
+
+### Phase A (v1.0, 60 cases) vs holdout (30 cases)
+
+| candidate | log-only, phase A | log-only, holdout | full, phase A | full, holdout |
+|---|---|---|---|---|
+| rules v1 | 39/60 (65.0%) | 19/30 (63.3%) | 58/60 (96.7%) | 30/30 (100.0%) |
+| one-call v2, Gemini | 49/60 (81.7%) | 25/30 (83.3%) | 50/60 (83.3%) | 22/30 (73.3%) |
+| one-call v2, Ollama | 43/60 (71.7%) | 24/30 (80.0%) | 42/60 (70.0%) | 24/30 (80.0%) |
+| agent v1, Gemini | 47/60 (78.3%) | 24/30 (80.0%) | 41/60 (68.3%) | 18/30 (60.0%) |
+| agent v1, Ollama | 51/60 (85.0%) | 25/30 (83.3%) | 42/60 (70.0%) | 24/30 (80.0%) |
+| agent v2, hybrid v1 | not run on v1.0 | see above | not run on v1.0 | see above |
+
+Sources: phase A, `reports/d7-summary.md` at tag `results-v1.0.1` (`7e11a5b`), "Headline tables"; holdout,
+`results/b3-analysis/b3-analysis.md`.
+
+The two phases are not directly comparable:
+- **Cases.** They are different cases, 60 against 30, with different injection families (`phase-b.md`,
+  section 1).
+- **Replay.** Phase A's runs came before change f (same-commit reruns shown) and D1 (release files), and the
+  v1.0 cases have no same-commit reruns.
+- **Ollama server.** The versions differ (K2, section 7).
 
 ### Per-category accuracy (recall, out of 5)
 
@@ -170,8 +208,20 @@ Two kinds of figure, from two sources:
 - **Run totals** (from E3): tokens and minutes over all 30 cases.
 
 A hybrid's cost is the rules on all 30 cases plus agent v2 on the cases it decided. Gemini's time includes
-our pacing at 10 requests per minute, and Ollama ran locally on a laptop. No thinking tokens were recorded
-on any call.
+my pacing at 10 requests per minute, and Ollama ran locally on a laptop.
+
+**Minutes.** "Minutes" is the sum of the per-case wall times (`wall_time_s`) in a run's records. It differs
+from the launcher's elapsed times in `run-notes.md`, which include process start, loading and writing the
+summary, and, for an interrupted pass, the case that was lost. Two examples (computed after the fact):
+- **O1:** 59.4 min (pass 1, 20:27:50Z to the kill at about 21:27:12Z) + 18.4 min (pass 2) = 77.8 min,
+  against 75.0 min here.
+- **O4:** one pass, 47.2 min against 46.9 min.
+
+**Thinking tokens.** No call has a thinking-token count (`thoughts_tokens` is null on every call):
+- **Ollama:** thinking was off (`think = false` in every config), and the Ollama client records no such
+  count.
+- **Gemini:** thinking was not off. The configs set `thinking_level = "minimal"`, the lowest level, and the
+  API reported no thoughts count on any call.
 
 | candidate | mode | model calls / attempts | tokens in / out per case | tokens in / out, total | wall time per case, mean (s) | minutes, total |
 |---|---|---|---|---|---|---|
@@ -334,14 +384,31 @@ Findings:
 Sources: `results/b3-exploratory/b5-exploratory.md`, E7; `results/b3-analysis/b3-analysis.md`, "Same-commit
 reruns and flaky recall, log-only".
 
-**A caveat on the sealed analysis's "rerun shown" column (D4).** `scripts/b3_analysis.py` counts an LLM
-candidate's bundle calls as calls whose output it saw. In full mode, the bundle calls `list_runs` to find
-the diff's baseline, but `predictors/llm_once.py` does not put that output in the prompt. So "rerun shown
-12/12" for one-call and the agents in full mode means the call returned the rerun, not that the model saw
-it. The log-only column is not affected this way, because no bundle `list_runs` call is made there. A corrected
-full-mode table, labelled "corrected after the fact", is in `b5-exploratory.md`, section D4 (section 6, D4).
+The sealed analysis's full-mode "rerun shown" column overstates what the LLM candidates saw. The log-only
+column used above is not affected (D4, section 7).
 
-## 6. Deviations and known differences
+## 6. What the results suggest (interpretation, not tested)
+
+My reading of the tables above, written after seeing every result. None of it is tested.
+
+- **(a) Accuracy and cost.** Log-only accuracy is tied within noise: every LLM candidate scored 23-25/30,
+  with overlapping intervals. The agents used about 9 to 25 times one-call's input tokens per case
+  (section 4, cost table). Needs new cases.
+- **(b) Agent v2's changes.** On qwen, agent v2 cut repeated calls (25 to 0 full, 38 to 4 log-only),
+  turn-limit endings (25 to 1, 29 to 7) and model calls (215 to 64, 235 to 137), with accuracy within two
+  cases of agent v1 (E4; P2). Needs new cases.
+- **(c) The diff and the Gemini agents.** With the diff, the Gemini agents mostly answered real_regression
+  where they had been right without it: 14 of 16 such answers (E5). Needs new cases.
+- **(d) Flaky misses.** These seem to come from three things (E7):
+  - thin evidence: 2 of 5 cases have a passing rerun, and 2 show no sign in the bundle;
+  - shallow history checks: `list_runs` was called in 10 of 20 pairs, with a limit of 5 or less;
+  - the flaky/real_regression boundary: root causes describe nondeterminism, then say real_regression.
+
+  Needs new cases.
+- **(e) Rules + one-call.** It matched one-call's accuracy with about half its calls (E6). It was designed
+  after looking, so it is a lead for a cheaper design, not a result. Needs new cases.
+
+## 7. Deviations and known differences
 
 Source for D1-D4, K1 and K2: `docs/preregistration/phase-b-deviations.md`. D3 and D4 were recorded on
 2026-12-15, after B4 and the exploratory analysis, while this report was drafted.
@@ -373,11 +440,14 @@ Commit `113d602`.
     tokens, below the 1,536 limit.
   - In both, prompt plus output equals 16,384 tokens exactly, the sealed context window.
   - The server log shows "truncated = 1" and HTTP 200 for both. The run was not interrupted.
-- **Decision.** On 2026-12-14 the user classed it as model-caused under D2 rule 1. A retry would not change
+- **Decision.** On 2026-12-14 I classed it as model-caused under D2 rule 1. A retry would not change
   the outcome: under the sealed config the overflow is deterministic and came from the model's own repeated
   calls. The record is unchanged and counts as wrong.
 - **Disclosure.** To check the record, the first 200 characters of the two call outputs were printed, so its
   predicted category was seen before the freeze. The label was not looked at and no score was computed.
+- **Sensitivity (computed after the fact).** With inj-071 left out, P2 is 0 / 3 on 29 cases, p = 0.25. That
+  uses `mcnemar_exact` in `scripts/b3_analysis.py`, which also reproduces the sealed 0.625 for 1 / 3. Either
+  way P2 is not significant at 0.0125, so the decision cannot change P2.
 
 **K1. Baseline jobs are served in 24 holdout cases and in no v1.0 case.**
 - Lab v1.1 snapshotted the jobs of every run it references, so `get_jobs(baseline)` returns all-green jobs
@@ -386,11 +456,18 @@ Commit `113d602`.
 - No action.
 
 **K2. Ollama server 0.40.21 for B3; phase A's agent runs used 0.40.16.**
-- The weights digest is the same (`d8b0f5e9760c`). All six B3 Ollama runs used 0.40.21, so P2 and P4
-  compare runs on one server version.
-- Comparisons with phase A's Ollama figures cross server versions.
-- Automatic updates were turned off on 2026-12-12, before any B3 run. A staged 0.40.22 installer was moved
-  aside and never installed. The version was checked before and after every Ollama run.
+- **B3.** The weights digest is the same as in phase A (`d8b0f5e9760c`). All six B3 Ollama runs used 0.40.21,
+  so P2 and P4 compare runs on one server version.
+- **Phase A's own drift.** The Ollama app's automatic updates were on during phase A, and the server moved
+  from 0.40.14 to 0.40.16 over D6a and D6b. D6a ran on 0.40.14 or 0.40.15 (not recorded) and D6b on 0.40.16
+  (`reports/d7-summary.md`, limitation 8).
+- **Between the phases.** Updates stayed on after phase A. On 2026-12-07 the app silently ran a staged
+  installer at start, from 0.40.19 to 0.40.21. On 2026-12-12 it downloaded 0.40.22, which was not installed.
+- **Before B3.** On 2026-12-12, before any B3 run, I turned automatic updates off and moved the staged
+  0.40.22 installer out of the app's folder. The version was checked before and after every Ollama run and
+  is stored in the agent records.
+- **Effect.** Comparisons with phase A's Ollama figures cross server versions. The server parses the model's
+  tool calls and applies its chat template, so the version can affect output as well as latency.
 
 **D3. Rules scores written to console logs before the freeze** (recorded 2026-12-15).
 - **What.** The rules runner prints its score. `logs/R1.log` and `logs/R2.log` hold "19/30 correct" and "30/30
@@ -401,12 +478,17 @@ Commit `113d602`.
   - Before the freeze, "30/30 correct" appears only on 2026-12-10, as the test-only oracle's score in B1d.
   - The tool results that reported R1 and R2 came from `b3_status.py`, which drops score lines.
   - So neither rules score appeared in a tool result before the freeze, in the transcripts searched.
-- **Limits of the search.** It has a gap: no transcript exists for 2026-12-13 00:38Z to 2026-12-14 17:57Z. It
-  covers Claude Code only.
-- **Assessment.** No figure could change:
-  - the user does not remember seeing them;
+- **Was it seen?** No, as far as the record shows:
+  - the transcripts show neither rules score in a tool result before the freeze;
+  - the search has a gap, with no transcript for 2026-12-13 00:38Z to 2026-12-14 17:57Z, and covers Claude
+    Code only;
+  - I don't remember seeing them.
+- **Could it change anything?** No:
   - rules v1 are deterministic and use no model;
-  - the analysis script was committed (`113d602`) before R1.
+  - the analysis script was committed (`113d602`) before R1;
+  - no later decision used a rules score, including the inj-071 classification and the day-2 run order.
+    Those rested on the record, the server log, power, the reaper setting and the Gemini day
+    (`run-notes.md`).
 
 **D4. The sealed analysis's "rerun shown" column overstates full mode** (recorded 2026-12-15).
 - **Cause.** In full mode, `scripts/b3_analysis.py` counts the bundle's `list_runs` call as output the model
@@ -436,7 +518,7 @@ it). Run ids:
    - This is an infrastructure interruption, not an api_error.
    - `cases.jsonl` was copied to `cases.pass1.jsonl`, the model was unloaded and the identical command was
      resumed with `--resume`.
-2. **Memory rule, from O1 on (the user's instruction).**
+2. **Memory rule, from O1 on (my instruction).**
    - After each case, free RAM and runner memory are logged to `logs/<id>.mem.jsonl`.
    - If free RAM is below 2 GB between cases, the model is unloaded first.
    - The model is always unloaded between Ollama runs.
@@ -458,8 +540,16 @@ it). Run ids:
    - llm_run records carry no environment field, so O3's server version rests on the checks before and after
      (0.40.21 both).
    - The Gemini ledger read 281 attempts for Pacific day 2026-12-12.
-7. **Day-2 order changed twice by the user** (O4-O6 first, then G4-G6 first). The two backends share no
-   state.
+7. **Run order: planned and actual.**
+   - **Planned** (`b3-plan.txt`, sections 2a, 2b and 3a):
+     - day 1: R1, R2, then G1-G3 and O1-O3, with Gemini and Ollama allowed to overlap;
+     - day 2: G4-G6 and O4-O6.
+   - **Actual, day 1:** R1, R2, G1, G2, G3, then O1 (two passes), O2 (two passes) and O3, one at a time.
+   - **Actual, day 2:**
+     - I first set O4-O6, then G4-G6 (not before 08:05 UTC);
+     - I then revised it to G4-G6 first, because that Pacific day was unused;
+     - the runs went G4, G5, G6, O4, O5, O6, one at a time.
+   - The two backends share no state, so the order changes nothing else.
 8. **Checks failed before the day-2 runs.**
    - At about 18:00Z: the reaper variable was not set in the new session, and the machine was on battery.
    - At 18:23Z: still on battery.
@@ -474,6 +564,8 @@ it). Run ids:
     - O4 and O5 each had one call ending with finish_reason length, and both cases still ended ok.
 11. **Freeze (`0cde213`).**
     - `results/` is gitignored, so the folder was force-added.
+    - It was added with `core.autocrlf=false`, so the 29 files with CRLF line endings are stored byte-exact
+      (commit message of `0cde213`).
     - A byte search found no API key or token in any file.
     - `MANIFEST.sha256` covers 66 files.
 12. **H1-H4 (`ac19311`).**
@@ -514,7 +606,7 @@ committed on 2026-12-15, after the runs.
    on 15 Dec."
 7. **The "rerun shown" definition:** recorded as D4, above.
 
-## 7. Limitations
+## 8. Limitations
 
 1. **n = 30.** One case moves a category's recall by 0.20 and overall accuracy by 3.3 points. To reach
    p < 0.0125, the discordant split must be at least:
@@ -530,8 +622,8 @@ committed on 2026-12-15, after the runs.
    usually not be significant at this size.
 2. **One run per candidate.** Each LLM figure is one run at temperature 0 and seed 42, so no
    run-to-run variance was measured. Hosted models are not guaranteed to be deterministic.
-3. **Single-purpose injected commits make full mode easy for rules.** Each case changes one file whose kind
-   points almost directly at its category (E1: 16 cases decided by changed file paths, all right). Rules
+3. **Single-purpose injected commits make full mode easy for rules.** Each case is one injected change. In
+   16 of the 30, the changed file's path alone decided the rules' answer, and all 16 were right (E1). Rules
    v1's 30/30 and hybrid v1's 30/30 in full mode say more about the benchmark design than about triage of
    real failures.
 4. **Injected flaky failures arrive with a commit.** All five flaky cases carry a change to test code.
@@ -543,10 +635,17 @@ committed on 2026-12-15, after the runs.
    rules + one-call, a flaky-specific prompt change and a different turn limit.
 6. **Setup-specific.**
    - The benchmark is one app, one workflow and the lab's category definitions.
-   - Time and cost depend on this laptop and on our Gemini pacing.
+   - Time and cost depend on this laptop and on my Gemini pacing.
    - `gemini-3.5-flash-lite` may change or be retired.
 
-## 8. Reproducibility
+## 9. Reproducibility
+
+**Operation.** The runs were operated through Claude Code, and my decisions during B3 are recorded in
+`run-notes.md` (after the freeze, in `results/b3-analysis/notes.md`). R1-G3 have no entries there
+(section 7, gap 1).
+
+**Hashes.** Commit ids are git short ids. SHA-256 values are shown as their first 16 hex digits, except in
+`results/b3-support/README.md`, which gives them in full.
 
 **Tags and commits.**
 
@@ -593,14 +692,16 @@ Sources: `results/b3-holdout/logs/*.meta.jsonl`, `results/b3-analysis/notes.md`.
 | hosted model | `gemini-3.5-flash-lite`; model_version "gemini-3.5-flash-lite" on every call of G4-G6 |
 | configs | `agent_v2.toml` sha256 `f063c715a1ac9bc1`, `agent_v1.toml` `6923a11809bccb7e`, `one_call_v2.toml` `74f39cba5f5eb95e`; prompts `agent_v2.md` `0ff716dfec7507e1`, `agent_v1.md` `87b633e93edbc9bd`, `one_call_v2.md` `a9934294e8caff4f` |
 | grader | v2.1 |
+| environment | Windows 11 (Python's `platform` module records it as "Windows 10"); Intel64 Family 6 Model 186, 12 logical CPUs; 25,395,916,800 bytes of RAM; NVIDIA GeForce MX570 A, 2,048 MiB; Python 3.11.9; langgraph 1.2.17, langchain-core 1.7.6, google-genai 2.34.0, ollama client 0.6.3, pydantic 2.14.1. No lockfile: `pyproject.toml` pins only `langgraph==1.2.17`, and the installed versions are recorded in every agent record's `environment` field. |
 
 Sources: `results/b3-holdout/logs/run-notes.md` (O4 checks, G4-G6), `docs/preregistration/phase-b-deviations.md`
-(K2), `results/b3-holdout/logs/G1.log`, `G2.log` and `G3.log` (config and prompt hashes).
+(K2), `results/b3-holdout/logs/G1.log`, `G2.log` and `G3.log` (config and prompt hashes), and the
+`environment` field of the agent records in `results/b3-holdout/agent_v2-ollama/cases.jsonl` (environment).
 
 Each `cases.jsonl` record holds every model call (model_version, tokens, latency, retries), every tool call,
 the bundle and the grades. Every figure on this page can be recomputed offline from them.
 
-## 9. What I would change next time
+## 10. What I would change next time
 
 1. **Keep the run plan and launch helpers in the repo, hashed before the first run.** This means
    `b3-plan.txt`, `b3_launch.py`, `b3_memwatch.py` and `audit_open.py`, so the procedure is part of the

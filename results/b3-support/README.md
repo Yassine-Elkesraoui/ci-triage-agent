@@ -1,7 +1,7 @@
 # B3 support files (committed on 15 Dec 2026, after the runs)
 
 The B3 operating plan and the helper scripts used to launch and check the B3 runs. B3 ran on 12-14 Dec 2026, so
-these were **committed on 15 Dec 2026, after the runs**, as gaps 4 and 5 of `reports/b5-summary.md`, section 6.
+these were **committed on 15 Dec 2026, after the runs**, as gaps 4 and 5 of `reports/b5-summary.md`, section 7.
 Each file is copied byte for byte from where it was used: its SHA-256 below equals the original's. It is not
 covered by `results/b3-holdout/MANIFEST.sha256`, and nothing under `results/b3-holdout/` was changed.
 

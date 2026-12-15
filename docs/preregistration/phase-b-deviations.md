@@ -227,7 +227,7 @@ download after it. The server version is read before and after every Ollama run,
 ## D3. Rules scores written to console logs before the freeze
 
 **Date:** recorded 2026-12-15, after B4 and the B5 exploratory analysis. Found while drafting the phase-B report
-(`reports/b5-summary.md`, section 6). Not a v3 change: no plan, predictor, config, prompt, grader or analysis
+(`reports/b5-summary.md`, section 7). Not a v3 change: no plan, predictor, config, prompt, grader or analysis
 changed.
 
 ### What was found
