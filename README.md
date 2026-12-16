@@ -43,8 +43,8 @@ The summary, significance tests, pre-registration timeline and limitations are i
 
 ## Phase B results (holdout)
 
-Phase B scored five candidates, including agent v2 and hybrid v1, on 30 unseen lab v1.1 cases, on both
-models and in both modes, under a plan sealed before the runs
+Phase B scored five candidates, among them agent v2 and hybrid v1, on 30 unseen lab v1.1 cases, both models
+and both modes, under a plan sealed before the runs
 ([`docs/preregistration/phase-b.md`](docs/preregistration/phase-b.md)).
 
 **None of the 4 pre-registered tests was significant at α = 0.0125.** They were agent v2 vs agent v1 on
@@ -75,9 +75,9 @@ Ollama), and on Gemini they used about 9 to 12 times its input tokens per case.
 - In log-only mode, every candidate missed the same 4 of the 5 flaky cases (inj-066 to inj-069); rules v1
   and one-call v2 missed all 5.
 
-The report is [`reports/b5-summary.md`](reports/b5-summary.md), departures from the plan are in
-[`docs/preregistration/phase-b-deviations.md`](docs/preregistration/phase-b-deviations.md), and the frozen
-raw outputs are at tag [`b3-frozen`](https://github.com/Yassine-Elkesraoui/ci-triage-agent/tree/b3-frozen).
+Report: [`reports/b5-summary.md`](reports/b5-summary.md). Deviations:
+[`docs/preregistration/phase-b-deviations.md`](docs/preregistration/phase-b-deviations.md). Frozen raw
+outputs: tag [`b3-frozen`](https://github.com/Yassine-Elkesraoui/ci-triage-agent/tree/b3-frozen).
 
 ## Setup
 
