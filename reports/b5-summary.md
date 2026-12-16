@@ -1,4 +1,4 @@
-# Phase B: holdout results for CI failure triage (draft)
+# Phase B: holdout results for CI failure triage
 
 This page is built only from committed files. No model was called and no predictor was run for it. Its
 sources:

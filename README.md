@@ -9,7 +9,7 @@ harness), D5a (a rules-only baseline, committed before its first evaluation), D5
 `reports/`), D5c (the log-only evaluation mode), D6a (a one-call LLM baseline, scored in `reports/`),
 grader v2 (`reports/grader-v2-regrade.md`), D6b (a tool-using agent, scored in `reports/`) and D7 (the
 consolidated results, `reports/d7-summary.md`, tagged `results-v1`). Phase B, the holdout evaluation, is
-done (`reports/b5-summary.md`, draft); phase C is next. Tests need no network and no keys.
+done (`reports/b5-summary.md`); phase C is next. Tests need no network and no keys.
 
 ## Results
 
