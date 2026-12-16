@@ -31,8 +31,9 @@ None of the 4 pre-registered tests was significant at α = 0.0125.
     (section 8, limitation 3).
   - In log-only mode, every candidate missed the four flaky cases inj-066 to inj-069.
   - In log-only mode, the agents were within two cases of one-call v2 on the same model: one case more for
-    agent v1 on Ollama, one or two fewer otherwise. They used about 9 to 25 times its input tokens per case,
-    and the hybrid about 7 times (section 4, cost table; ratios computed after the fact).
+    agent v1 on Ollama, one or two fewer otherwise. On Gemini, the agents used about 9 to 12 times
+    one-call's input tokens per case and the hybrid about 7 times; Ollama's counts leave out cached prompt
+    tokens, so its ratios are not comparable (section 4, cost table; ratios computed after the fact).
 - **Status of the rest.** Everything after section 3 is description, exploratory analysis or post-hoc
   analysis, and none of it is a test.
 
@@ -221,8 +222,12 @@ summary, and, for an interrupted pass, the case that was lost. Two examples (com
 - **Ollama:** thinking was off (`think = false` in every config), and the Ollama client records no such
   count.
 - **Gemini:** thinking was not off. The configs set `thinking_level = "minimal"`, the lowest level, and the
-  API reported no thoughts count on any call. Gemini's token totals may therefore leave out thinking
-  tokens, so treat them as a lower bound.
+  API reported no thoughts count on any call. Thinking tokens are output tokens, so Gemini's output token
+  totals may leave out thinking tokens and should be treated as a lower bound; input counts are unaffected.
+
+**Ollama input tokens.** Ollama's token counts leave out the prompt it has cached, so in multi-turn cases
+they are lower than the prompt length (README, D6b). Ollama's input-token figures, and their ratios to
+one-call's, are therefore not comparable with Gemini's.
 
 | candidate | mode | model calls / attempts | tokens in / out per case | tokens in / out, total | wall time per case, mean (s) | minutes, total |
 |---|---|---|---|---|---|---|
@@ -393,8 +398,9 @@ column used above is not affected (D4, section 7).
 My reading of the tables above, written after seeing every result. None of it is tested.
 
 - **(a) Accuracy and cost.** Log-only accuracy is tied within noise: every LLM candidate scored 23-25/30,
-  with overlapping intervals. The agents used about 9 to 25 times one-call's input tokens per case
-  (section 4, cost table). This suggests that, on these cases, the agents' extra tool use bought no
+  with overlapping intervals. On Gemini, the agents used about 9 to 12 times one-call's input tokens per
+  case and the hybrid about 7 times; Ollama's counts leave out cached prompt tokens, so its ratios are not
+  comparable (section 4, cost table). This suggests that, on these cases, the agents' extra tool use bought no
   measured accuracy (at most one case more than one-call v2 on the same model). Needs new cases.
 - **(b) Agent v2's changes.** On qwen, agent v2 cut repeated calls (25 to 0 full, 38 to 4 log-only),
   turn-limit endings (25 to 1, 29 to 7) and model calls (215 to 64, 235 to 137), with accuracy within two

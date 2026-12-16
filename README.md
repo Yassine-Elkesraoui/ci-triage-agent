@@ -47,7 +47,9 @@ Phase B scored five candidates, including agent v2 and hybrid v1, on 30 unseen l
 models and in both modes, under a plan sealed before the runs
 ([`docs/preregistration/phase-b.md`](docs/preregistration/phase-b.md)).
 
-**None of the 4 pre-registered tests was significant at α = 0.0125.**
+**None of the 4 pre-registered tests was significant at α = 0.0125.** They were agent v2 vs agent v1 on
+each model (Gemini p = 1, Ollama p = 0.625) and hybrid v1 vs rules v1 on each model (p = 0.0312 on both, from
+the same 6 cases).
 
 Log-only, one run per candidate (descriptive, not tests):
 
@@ -63,7 +65,10 @@ Log-only, one run per candidate (descriptive, not tests):
 | hybrid v1, Gemini | 25/30 (83.3%) | 66%-93% | 13,287 |
 | hybrid v1, Ollama | 25/30 (83.3%) | 66%-93% | 13,002 |
 
-Ollama's token counts leave out the prompt it has cached (D6b, below).
+Ollama's token counts leave out cached prompt tokens (D6b, below), so its ratios are not comparable.
+
+In log-only mode the agents were not more accurate than one-call v2 (at most one case more, agent v1 on
+Ollama), and on Gemini they used about 9 to 12 times its input tokens per case.
 
 - Full mode is easy for rules because of how the benchmark is built: rules v1 scored 30/30 there
   (limitation 3).
