@@ -8,7 +8,8 @@ Status: milestones D1 (scaffold), D2 (replay layer), D3 (tools), D4 (diagnosis f
 harness), D5a (a rules-only baseline, committed before its first evaluation), D5b (its first score, in
 `reports/`), D5c (the log-only evaluation mode), D6a (a one-call LLM baseline, scored in `reports/`),
 grader v2 (`reports/grader-v2-regrade.md`), D6b (a tool-using agent, scored in `reports/`) and D7 (the
-consolidated results, `reports/d7-summary.md`, tagged `results-v1`). Tests need no network and no keys.
+consolidated results, `reports/d7-summary.md`, tagged `results-v1`). Phase B, the holdout evaluation, is
+done (`reports/b5-summary.md`, draft); phase C is next. Tests need no network and no keys.
 
 ## Results
 
@@ -39,6 +40,39 @@ The summary, significance tests, pre-registration timeline and limitations are i
 - one-call: [D6a Gemini](reports/d6a-one-call-v2-gemini.md), [D6a Ollama](reports/d6a-one-call-v2-ollama.md);
 - agent: [D6b](reports/d6b-agent-v1.md);
 - grading: [grader v2](reports/grader-v2-regrade.md).
+
+## Phase B results (holdout)
+
+Phase B scored five candidates, including agent v2 and hybrid v1, on 30 unseen lab v1.1 cases, on both
+models and in both modes, under a plan sealed before the runs
+([`docs/preregistration/phase-b.md`](docs/preregistration/phase-b.md)).
+
+**None of the 4 pre-registered tests was significant at α = 0.0125.**
+
+Log-only, one run per candidate (descriptive, not tests):
+
+| candidate | log-only accuracy | 95% Wilson | input tokens per case |
+|---|---|---|---|
+| rules v1 (no LLM) | 19/30 (63.3%) | 46%-78% | - |
+| one-call v2, Gemini | 25/30 (83.3%) | 66%-93% | 1,816 |
+| one-call v2, Ollama | 24/30 (80.0%) | 63%-90% | 1,780 |
+| agent v1, Gemini | 24/30 (80.0%) | 63%-90% | 17,233 |
+| agent v1, Ollama | 25/30 (83.3%) | 66%-93% | 45,351 |
+| agent v2, Gemini | 23/30 (76.7%) | 59%-88% | 21,525 |
+| agent v2, Ollama | 23/30 (76.7%) | 59%-88% | 24,401 |
+| hybrid v1, Gemini | 25/30 (83.3%) | 66%-93% | 13,287 |
+| hybrid v1, Ollama | 25/30 (83.3%) | 66%-93% | 13,002 |
+
+Ollama's token counts leave out the prompt it has cached (D6b, below).
+
+- Full mode is easy for rules because of how the benchmark is built: rules v1 scored 30/30 there
+  (limitation 3).
+- In log-only mode, every candidate missed the same 4 of the 5 flaky cases (inj-066 to inj-069); rules v1
+  and one-call v2 missed all 5.
+
+The report is [`reports/b5-summary.md`](reports/b5-summary.md), departures from the plan are in
+[`docs/preregistration/phase-b-deviations.md`](docs/preregistration/phase-b-deviations.md), and the frozen
+raw outputs are at tag [`b3-frozen`](https://github.com/Yassine-Elkesraoui/ci-triage-agent/tree/b3-frozen).
 
 ## Setup
 
@@ -299,7 +333,7 @@ python -m ci_triage.evaluation.agent_run --backend gemini --cases v1.0 --mode lo
 python tests/smoke_agent.py gemini ollama --mode log-only   # live smoke test on the synthetic run
 ```
 
-## Phase B: agent v2 (pre-registered, not yet evaluated)
+## Phase B: agent v2 (pre-registered, evaluated in phase B)
 
 Sealed from `docs/preregistration/phase-b.md`, section 2, changes a to e, in `configs/agent_v2.toml`,
 `prompts/agent_v2.md` and `agent/loop_v2.py`, beside the unchanged v1 files (`--config` picks one; v1 stays
@@ -325,7 +359,7 @@ python -m ci_triage.evaluation.agent_run --config configs/agent_v2.toml --backen
 python tests/smoke_agent.py gemini ollama --config configs/agent_v2.toml   # live smoke test, synthetic run
 ```
 
-## Phase B: hybrid v1 (pre-registered, not yet evaluated)
+## Phase B: hybrid v1 (pre-registered, evaluated in phase B)
 
 Rules v1 decide whenever one of their rules 1-6 fires; on their fallback (rule 7), agent v2 decides. The rule
 that fired is read from the rules' own `root_cause` ("Rule 6e (...)"), and `predictors.hybrid.rules_decide` is

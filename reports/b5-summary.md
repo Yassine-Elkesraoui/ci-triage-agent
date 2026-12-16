@@ -221,7 +221,8 @@ summary, and, for an interrupted pass, the case that was lost. Two examples (com
 - **Ollama:** thinking was off (`think = false` in every config), and the Ollama client records no such
   count.
 - **Gemini:** thinking was not off. The configs set `thinking_level = "minimal"`, the lowest level, and the
-  API reported no thoughts count on any call.
+  API reported no thoughts count on any call. Gemini's token totals may therefore leave out thinking
+  tokens, so treat them as a lower bound.
 
 | candidate | mode | model calls / attempts | tokens in / out per case | tokens in / out, total | wall time per case, mean (s) | minutes, total |
 |---|---|---|---|---|---|---|
@@ -393,20 +394,28 @@ My reading of the tables above, written after seeing every result. None of it is
 
 - **(a) Accuracy and cost.** Log-only accuracy is tied within noise: every LLM candidate scored 23-25/30,
   with overlapping intervals. The agents used about 9 to 25 times one-call's input tokens per case
-  (section 4, cost table). Needs new cases.
+  (section 4, cost table). This suggests that, on these cases, the agents' extra tool use bought no
+  measured accuracy (at most one case more than one-call v2 on the same model). Needs new cases.
 - **(b) Agent v2's changes.** On qwen, agent v2 cut repeated calls (25 to 0 full, 38 to 4 log-only),
   turn-limit endings (25 to 1, 29 to 7) and model calls (215 to 64, 235 to 137), with accuracy within two
-  cases of agent v1 (E4; P2). Needs new cases.
+  cases of agent v1 (E4; P2). This suggests that v2's changes made the small model cheaper and steadier,
+  not more accurate. Needs new cases.
 - **(c) The diff and the Gemini agents.** With the diff, the Gemini agents mostly answered real_regression
-  where they had been right without it: 14 of 16 such answers (E5). Needs new cases.
+  where they had been right without it: 14 of 16 such answers (E5). This suggests that seeing a change
+  seems to pull the Gemini agents toward blaming it, whatever kind of file it is. Needs new cases.
 - **(d) Flaky misses.** These seem to come from three things (E7):
-  - thin evidence: 2 of 5 cases have a passing rerun, and 2 show no sign in the bundle;
+  - thin evidence: 2 of 5 cases have a passing rerun, and 2 show no sign in the bundle; inj-069 had
+    neither a passing rerun nor a sign in the bundle;
   - shallow history checks: `list_runs` was called in 10 of 20 pairs, with a limit of 5 or less;
   - the flaky/real_regression boundary: root causes describe nondeterminism, then say real_regression.
 
   Needs new cases.
 - **(e) Rules + one-call.** It matched one-call's accuracy with about half its calls (E6). It was designed
   after looking, so it is a lead for a cheaper design, not a result. Needs new cases.
+- **(f) Phase A vs holdout.** Every candidate run in both phases scored at most 10 points from its phase A
+  figure, in both modes (differences computed after the fact). Agent v1 on Gemini scored lower with the
+  diff in both phases: 78.3% log-only vs 68.3% full in phase A, 80.0% vs 60.0% here (section 4). These are
+  different cases, and the difference was not tested. Needs new cases.
 
 ## 7. Deviations and known differences
 
@@ -637,6 +646,8 @@ committed on 2026-12-15, after the runs.
    - The benchmark is one app, one workflow and the lab's category definitions.
    - Time and cost depend on this laptop and on my Gemini pacing.
    - `gemini-3.5-flash-lite` may change or be retired.
+7. **One person, no second labeller.** One person built the lab, wrote the labels, the predictors and the
+   grader, and no one else checked the labels.
 
 ## 9. Reproducibility
 
@@ -723,3 +734,5 @@ the bundle and the grades. Every figure on this page can be recomputed offline f
    more cases per category, or fewer primary tests with a larger expected effect.
 9. **Measure variance.** Run each LLM candidate several times, or with several seeds, on a subset, so
    one-run differences of one to three cases can be judged.
+10. Commit a lockfile with every dependency pinned before the runs.
+11. Have someone else label a sample of cases before sealing.
