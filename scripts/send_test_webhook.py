@@ -72,7 +72,7 @@ def main() -> int:
     body = json.dumps(payload).encode("utf-8")
 
     secret = secrets.token_urlsafe(32)  # this test only; never printed
-    env = os.environ | {"GITHUB_WEBHOOK_SECRET": secret, "DRY_RUN": "1", "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
+    env = os.environ | {"GITHUB_WEBHOOK_SECRET": secret, "DRY_RUN": "1", "PYTHONUNBUFFERED": "1"}
     env.pop("GITHUB_WRITE_TOKEN", None)  # the dry run must not even hold the write token
     log_path = Path(args.log)
     with log_path.open("w", encoding="utf-8") as log:

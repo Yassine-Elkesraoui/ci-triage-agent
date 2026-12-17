@@ -1,8 +1,17 @@
 """The comment the service posts (or, in a dry run, prints) for one triage, built from its record only.
 
-Layout: a hidden marker with the run id (so a run is never commented on twice), the category, failing job and
-step, suspect file, root cause, suggested fix, the grounded quotes, which path decided, the calls, tokens and
-time, and a line saying it is an automated diagnosis that can be wrong.
+The layout separates what phase B validated from what it did not:
+1. a hidden marker with the run id, so a run is never commented on twice;
+2. the diagnosis: category, failing step and job, root cause, and the grounded evidence;
+3. "Unverified suggestions": the suspect file, the suggested fix and the recommended action. If the file or the
+   fix is a test (``touches_test``), a line says to fix the app instead if the app's change was not intended;
+4. the footer: which path decided, the calls, tokens and time, phase B's holdout numbers for this setup
+   (``HOLDOUT``), and a line saying the diagnosis is automated and can be wrong.
+
+``HOLDOUT`` is copied from ``results/b3-analysis/b3-analysis.md`` (hybrid v1, Gemini, log-only; a test checks it).
+On the 30 holdout cases this setup got the category right in 25, the suspect file in 13, and the exact fix in 1 of
+the 21 cases whose fix is scored automatically ("restore" fixes; the 9 "remove" fixes need a judge and were never
+scored). The footer says exactly that, so the file and the fix are not read as validated.
 
 Text from the model or from logs is defused before it goes in:
 - ``@name`` cannot notify anyone (a word joiner follows the ``@``);
@@ -26,6 +35,12 @@ from ci_triage.service.records import Quote, TriageRecord
 from ci_triage.tools.models import ToolCall
 
 MARKER = "<!-- ci-triage-agent:run-id={run_id} -->"
+# Phase B holdout, hybrid v1, Gemini, log-only (results/b3-analysis/b3-analysis.md): (right, out of).
+HOLDOUT = {"category": (25, 30), "suspect_file": (13, 30), "exact_fix": (1, 21)}
+TEST_WARNING = "This suggestion changes a test. If the app's change was not intended, fix the app instead."
+_TEST_PATH = re.compile(r"(?:^|/)(?:tests?|__tests__|spec)/|(?:^|/)test_[^/]*$|_test\.[a-z]+$|\.(?:test|spec)\.[a-z]+$"
+                        r"|(?:^|/)conftest\.py$", re.IGNORECASE)
+_PATH_TOKEN = re.compile(r"[\w./-]+\.[A-Za-z]{1,5}")
 DISCLAIMER = ("_This is an automated diagnosis by ci-triage-agent and it can be wrong. "
               "Check it before acting on it._")
 SOURCE_TOOLS: dict[str, frozenset[str]] = {  # as in the grader
@@ -100,6 +115,22 @@ def block(text: str) -> str:
     return f"{fence}text\n{text}\n{fence}"
 
 
+# -- test files ----------------------------------------------------------------------------------------------
+
+
+def is_test_path(path: str | None) -> bool:
+    return bool(path) and bool(_TEST_PATH.search(path.replace("\\", "/").strip()))
+
+
+def touches_test(diagnosis: Diagnosis) -> bool:
+    """A heuristic: the suspect file is a test file, or the fix names one or asserts like a test does."""
+    if is_test_path(diagnosis.suspect_file):
+        return True
+    fix = diagnosis.suggested_fix or ""
+    return any(is_test_path(token) for token in _PATH_TOKEN.findall(fix)) or \
+        any(line.lstrip().startswith("assert ") for line in fix.splitlines())
+
+
 # -- the comment ----------------------------------------------------------------------------------------------
 
 
@@ -116,6 +147,13 @@ def stats_line(record: TriageRecord) -> str:
             f"GitHub requests: {record.github_requests} · time: {record.wall_time_s:.1f} s · mode: {record.mode}")
 
 
+def holdout_line() -> str:
+    (cat, n), (file, n_file), (fix, n_fix) = HOLDOUT["category"], HOLDOUT["suspect_file"], HOLDOUT["exact_fix"]
+    return (f"In our holdout evaluation (phase B, {n} cases, log-only) this setup got the category right in "
+            f"{cat}/{n} cases, the suspect file in {file}/{n_file}, and the exact fix in {fix}/{n_fix} "
+            f"(the cases whose fix could be scored automatically).")
+
+
 def render(record: TriageRecord) -> str:
     """The comment for a record that holds a diagnosis."""
     if record.diagnosis is None:
@@ -126,13 +164,8 @@ def render(record: TriageRecord) -> str:
              "",
              f"- **Category:** `{d.category.value}`",
              f"- **Failing step:** {inline(d.failing_step)} in job {inline(d.failing_job)}",
-             f"- **Suspect file:** {inline(d.suspect_file) if d.suspect_file else 'none named'}",
-             f"- **Recommended action:** `{d.recommended_action.value}`",
              "",
              f"**Root cause:** {defuse(' '.join(d.root_cause.split()))}",
-             "",
-             "**Suggested fix:**",
-             block(d.suggested_fix) if d.suggested_fix else "_none suggested_",
              ""]
     if record.grounded_quotes:
         lines.append("**Evidence** (each quote found verbatim in what the triager read from GitHub):")
@@ -143,5 +176,16 @@ def render(record: TriageRecord) -> str:
     if record.quotes_left_out:
         noun = "quote" if record.quotes_left_out == 1 else "quotes"
         lines.append(f"_{record.quotes_left_out} {noun} left out: not found verbatim in what the triager read._")
-    lines += ["", decided_line(record), stats_line(record), "", DISCLAIMER]
+    lines += ["",
+              "#### Unverified suggestions",
+              "",
+              f"- **Suspect file:** {inline(d.suspect_file) if d.suspect_file else 'none named'}",
+              f"- **Recommended action:** `{d.recommended_action.value}`",
+              "- **Suggested fix:**",
+              "",
+              block(d.suggested_fix) if d.suggested_fix else "_none suggested_",
+              ""]
+    if touches_test(d):
+        lines += [f"> {TEST_WARNING}", ""]
+    lines += ["---", "", decided_line(record), "", stats_line(record), "", holdout_line(), "", DISCLAIMER]
     return "\n".join(lines) + "\n"

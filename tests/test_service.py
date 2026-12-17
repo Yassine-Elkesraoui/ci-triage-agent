@@ -291,17 +291,54 @@ def record(**kwargs) -> TriageRecord:
     return TriageRecord(**(base | kwargs))
 
 
-def test_the_comment_has_every_part():
+def test_the_comment_has_every_part_in_order():
     text = comment_mod.render(record())
     assert text.startswith("<!-- ci-triage-agent:run-id=42 -->\n")
-    for part in ("**Category:** `build`", "**Failing step:** `Build image` in job `Docker image builds`",
-                 "**Suspect file:** `Dockerfile`", "**Suggested fix:**", "FROM python:3.11-slim AS builder",
-                 "from the log:", QUOTE, "_1 quote left out: not found verbatim",
-                 f"**Decided by rules** (rule 3: {RULE_NAMES['3']}).",
-                 "Model calls: 0 (0 attempts) · tokens in/out: 0/0 · GitHub requests: 9 · time: 1.2 s · mode: log-only",
-                 "automated diagnosis", "can be wrong"):
-        assert part in text, part
+    parts = ["**Category:** `build`", "**Failing step:** `Build image` in job `Docker image builds`",
+             "**Root cause:**", "**Evidence**", "from the log:", QUOTE, "_1 quote left out: not found verbatim",
+             "#### Unverified suggestions", "**Suspect file:** `Dockerfile`", "**Recommended action:** `fix_build`",
+             "**Suggested fix:**", "FROM python:3.11-slim AS builder",
+             f"**Decided by rules** (rule 3: {RULE_NAMES['3']}).",
+             "Model calls: 0 (0 attempts) · tokens in/out: 0/0 · GitHub requests: 9 · time: 1.2 s · mode: log-only",
+             "In our holdout evaluation (phase B, 30 cases, log-only) this setup got the category right in 25/30 "
+             "cases, the suspect file in 13/30, and the exact fix in 1/21 (the cases whose fix could be scored "
+             "automatically).",
+             "automated diagnosis", "can be wrong"]
+    positions = [text.index(part) for part in parts]
+    assert positions == sorted(positions)
     assert text.count("<!-- ci-triage-agent:run-id=") == 1
+    assert comment_mod.TEST_WARNING not in text  # the Dockerfile is not a test
+    head, unverified = text.split("#### Unverified suggestions")
+    assert "Dockerfile" not in head.split("**Root cause:**")[0]  # the file is not shown as validated
+
+
+def test_the_holdout_numbers_are_phase_bs():
+    """The footer's numbers are the hybrid v1, Gemini, log-only rows of the tracked B3 analysis."""
+    analysis = (REPO_ROOT / "results" / "b3-analysis" / "b3-analysis.md").read_text(encoding="utf-8")
+    accuracy = analysis.split("### Category accuracy, log-only")[1].split("###")[0]
+    row = next(line for line in accuracy.splitlines() if line.startswith("| hybrid v1, Gemini |"))
+    assert row.split("|")[2].strip().startswith("25/30")
+    table = analysis.split("### Localisation, fix, grounding, quote rules and Brier, log-only")[1].split("###")[0]
+    header = next(line for line in table.splitlines() if line.startswith("| condition |"))
+    row = next(line for line in table.splitlines() if line.startswith("| hybrid v1, Gemini |"))
+    cells = dict(zip([c.strip() for c in header.split("|")], [c.strip() for c in row.split("|")]))
+    assert cells["suspect file"] == "13/30" and cells["exact fix, restore-type"] == "1/21"
+    assert comment_mod.HOLDOUT == {"category": (25, 30), "suspect_file": (13, 30), "exact_fix": (1, 21)}
+
+
+@pytest.mark.parametrize("change, warned", [
+    ({}, False),
+    ({"suspect_file": "tests/test_app.py"}, True),
+    ({"suspect_file": "api/main.py", "suggested_fix": "In tests/test_app.py, expect state."}, True),
+    ({"suspect_file": "api/main.py", "suggested_fix": '    assert body["state"] == "running"'}, True),
+    ({"suspect_file": "api/main.py", "suggested_fix": 'return {"status": "running"}'}, False),
+    ({"suspect_file": None, "suggested_fix": None}, False),
+])
+def test_a_suggestion_that_changes_a_test_is_flagged(change, warned):
+    text = comment_mod.render(record(diagnosis=DIAGNOSIS | change))
+    assert (comment_mod.TEST_WARNING in text) is warned
+    if warned:
+        assert text.index(comment_mod.TEST_WARNING) > text.index("#### Unverified suggestions")
 
 
 def test_the_comment_says_when_agent_v2_on_gemini_decided():
@@ -319,7 +356,7 @@ def test_model_text_cannot_mention_anyone_fake_a_marker_or_break_a_fence():
     assert "<!-- x -->" not in text
     body = text.split("\n", 1)[1]
     assert "<!--" not in body  # only the real marker, on the first line
-    fix_block = text.split("**Suggested fix:**\n", 1)[1]
+    fix_block = text.split("- **Suggested fix:**\n\n", 1)[1]
     assert fix_block.startswith("````text\n") and "\n````\n" in fix_block  # a fence longer than the ``` inside
 
 
@@ -362,24 +399,72 @@ def test_the_dry_run_prints_the_comment_and_sends_nothing():
     read, printed = RoutedTransport(table), []
     poster = Poster(GitHubClient("read-token-for-tests", transport=read), None, dry_run=True, out=printed.append)
     result = poster.deliver(LAB_REPO, 42, "THE COMMENT\n")
-    assert result == PostResult(action="printed", target=f"commit {'a' * 40}", reason="DRY_RUN=1: printed, not posted")
+    assert (result.action, result.target, result.reason) == \
+        ("printed", f"commit {'a' * 40}", "DRY_RUN=1: printed, not posted")
     assert printed and "THE COMMENT" in printed[0] and f"would comment on commit {'a' * 40}" in printed[0]
     assert read.posts == [] and [url for url, _ in read.sent] == [f"{API}/actions/runs/42"]
 
 
-def test_posting_goes_on_the_pull_request_when_the_run_has_one():
-    table, target = routes(pull_requests=(7,))
+def two_targets(pr_post: int = 201, commit_post: int = 201, pr_list: int = 200):
+    run = {"id": 42, "head_sha": "a" * 40, "pull_requests": [{"number": 7}]}
+    pr, commit = f"{API}/issues/7/comments", f"{API}/commits/{'a' * 40}/comments"
+    table = {f"{API}/actions/runs/42": json_response(run),
+             f"{pr}?per_page=100": json_response([], status=pr_list),
+             f"{commit}?per_page=100": json_response([]),
+             ("POST", pr): Response(pr_post, {}, b'{"html_url": "https://github.com/x/pr#c"}', ""),
+             ("POST", commit): Response(commit_post, {}, b'{"html_url": "https://github.com/x/commit#c"}', "")}
     read, write = RoutedTransport(table), RoutedTransport(table)
     poster = Poster(GitHubClient("read-token-for-tests", transport=read),
                     GitHubClient("write-token-for-tests", transport=write), dry_run=False)
+    return poster, read, write, pr, commit
+
+
+def test_posting_tries_the_pull_request_first():
+    poster, read, write, pr, _ = two_targets()
     result = poster.deliver(LAB_REPO, 42, "body\n")
-    assert result.action == "posted" and result.target == "pull request #7"
-    assert write.posts == [(target, {"body": "body\n"})]
+    assert (result.action, result.target, result.url) == ("posted", "pull request #7", "https://github.com/x/pr#c")
+    assert write.posts == [(pr, {"body": "body\n"})]
     assert read.posts == []  # the read token never posts
     assert all(h["Authorization"] == "Bearer write-token-for-tests" for _, h in write.sent)
 
 
-def test_posting_goes_on_the_commit_otherwise_and_never_twice():
+@pytest.mark.parametrize("refusal", [403, 404, 422])
+def test_a_refused_pull_request_falls_back_to_the_commit(refusal):
+    poster, _, write, pr, commit = two_targets(pr_post=refusal)
+    result = poster.deliver(LAB_REPO, 42, "body\n")
+    assert (result.action, result.target) == ("posted", f"commit {'a' * 40}")
+    assert [url for url, _ in write.posts] == [pr, commit]
+    assert result.attempts == [f"pull request #7: HTTP {refusal}", f"commit {'a' * 40}: posted"]
+
+
+def test_a_403_on_the_commit_comment_is_recorded_as_not_posted_permission():
+    poster, _, write, pr, commit = two_targets(pr_post=403, commit_post=403)
+    result = poster.deliver(LAB_REPO, 42, "body\n")
+    assert (result.action, result.reason) == ("not_posted", "permission")
+    assert [url for url, _ in write.posts] == [pr, commit]  # one POST each, nothing retried
+    table, target = routes()
+    table[("POST", target)] = Response(403, {}, b'{"message": "Resource not accessible"}', "")
+    write = RoutedTransport(table)
+    result = Poster(GitHubClient("r", transport=RoutedTransport(table)), GitHubClient("w", transport=write),
+                    False).deliver(LAB_REPO, 42, "x")  # no pull request: the commit only
+    assert (result.action, result.reason, result.target) == ("not_posted", "permission", f"commit {'a' * 40}")
+    assert len(write.posts) == 1
+
+
+def test_a_403_reading_the_pull_requests_comments_also_falls_back():
+    poster, _, write, _, commit = two_targets(pr_list=403)
+    result = poster.deliver(LAB_REPO, 42, "body\n")
+    assert result.action == "posted" and [url for url, _ in write.posts] == [commit]
+
+
+def test_a_failure_that_may_have_posted_does_not_fall_back():
+    poster, _, write, pr, _ = two_targets(pr_post=502)
+    result = poster.deliver(LAB_REPO, 42, "body\n")
+    assert result.action == "failed" and "502" in result.reason and result.target == "pull request #7"
+    assert [url for url, _ in write.posts] == [pr]
+
+
+def test_posting_never_comments_twice():
     table, target = routes(existing=("hello", "<!-- ci-triage-agent:run-id=42 -->\nold"))
     write = RoutedTransport(table)
     poster = Poster(GitHubClient("r", transport=RoutedTransport(table)), GitHubClient("w", transport=write), False)
@@ -392,13 +477,16 @@ def test_posting_goes_on_the_commit_otherwise_and_never_twice():
     assert len(write.posts) == 1
 
 
-def test_a_failed_post_is_reported_and_not_retried():
+def test_a_permission_refusal_keeps_the_local_record(tmp_path):
     table, target = routes()
-    table[("POST", target)] = Response(502, {}, b"", "")
-    write = RoutedTransport(table)
-    result = Poster(GitHubClient("r", transport=RoutedTransport(table)), GitHubClient("w", transport=write),
-                    False).deliver(LAB_REPO, 42, "x")
-    assert result.action == "failed" and "502" in result.reason and len(write.posts) == 1
+    table[("POST", target)] = Response(403, {}, b"{}", "")
+    poster = Poster(GitHubClient("r", transport=RoutedTransport(table)),
+                    GitHubClient("w", transport=RoutedTransport(table)), dry_run=False)
+    service = stub_service(tmp_path, StubTriager(diagnosis=DIAGNOSIS), poster)
+    service.handle(TriageRequest(LAB_REPO, 42, 1, "a" * 40, None))
+    rec = read_record(service.settings.records_dir, LAB_REPO, 42, 1)
+    assert (rec.status, rec.post.action, rec.post.reason) == ("ok", "not_posted", "permission")
+    assert rec.comment and rec.diagnosis
 
 
 def test_posting_needs_the_write_token():
@@ -526,3 +614,16 @@ def test_service_modules_do_not_import_evaluation():
             names = [a.name for a in node.names] if isinstance(node, ast.Import) else \
                 [node.module or ""] if isinstance(node, ast.ImportFrom) else []
             assert not any(name.startswith("ci_triage.evaluation") for name in names), (path.name, names)
+
+
+def test_the_service_writes_its_console_in_utf8():
+    import io
+
+    from ci_triage.service.__main__ import utf8_console
+
+    raw = io.BytesIO()
+    stream = io.TextIOWrapper(raw, encoding="cp1252", newline="\n")
+    utf8_console(stream)
+    stream.write("tokens in/out: 1/2 · time: 1 s · \u2060@\n")
+    stream.flush()
+    assert raw.getvalue().decode("utf-8") == "tokens in/out: 1/2 · time: 1 s · \u2060@\n"

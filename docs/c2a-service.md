@@ -14,6 +14,17 @@ Each triage runs in the background, one at a time:
 3. a record goes to `live-records/` (gitignored);
 4. the comment is printed (`DRY_RUN=1`, the default) or posted (`DRY_RUN=0`).
 
+## Where a comment goes
+
+The pull request first, if the run has one, then the commit. Only a definite refusal (403, 404 or 422) moves on
+to the commit. A timeout or a 5xx may have created the comment, so the service stops there. Before posting
+anywhere, it reads that target's comments and skips it if one already holds the run's marker.
+
+## Starting it
+
+`.\scripts\run_service.ps1` starts the service on 127.0.0.1:8080 with `DRY_RUN=1`; `-Post` starts it with
+`DRY_RUN=0`. It refuses to start unless all four secrets below are set, and prints only True/False for each.
+
 ## Environment
 
 | Variable | Needed | What for |
@@ -22,7 +33,7 @@ Each triage runs in the background, one at a time:
 | `GITHUB_TOKEN` | always | reading runs, jobs, logs and files (read-only token) |
 | `GEMINI_API_KEY` | always | agent v2 on rule 7 |
 | `DRY_RUN` | no; default `1` | `1`: print the comment; `0`: post it |
-| `GITHUB_WRITE_TOKEN` | only with `DRY_RUN=0` | posting comments, and reading existing ones for the marker check |
+| `GITHUB_WRITE_TOKEN` | with `DRY_RUN=0` (the launcher requires it always) | posting comments, and reading existing ones for the marker check |
 
 The service prints only whether each secret is set. Records are scrubbed of every secret before they are written.
 
@@ -37,8 +48,8 @@ Create it with:
   - **Contents: Read-only.** This is for comments on a run's commit when it has no pull request:
     `POST /repos/{owner}/{repo}/commits/{sha}/comments`. GitHub's table, "Permissions required for fine-grained
     personal access tokens", lists it under Contents with access `read`.
-    - If GitHub answers 403 there, raise Contents to Read and write. That also lets the token push to the
-      repository, so do it knowingly.
+    - If GitHub answers 403 there, the service does not ask for more: the record says `not_posted`, reason
+      `permission`, and the comment stays in the local record.
   - **Metadata: Read-only.** The token page always includes it. It covers listing commit comments,
     `GET /repos/{owner}/{repo}/commits/{sha}/comments`, which the marker check reads before posting.
   - Nothing else.

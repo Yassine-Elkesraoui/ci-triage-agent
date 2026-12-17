@@ -28,10 +28,13 @@ class Quote(BaseModel):
 
 
 class PostResult(BaseModel):
-    action: Literal["printed", "posted", "skipped", "failed", "none"]
+    # printed: dry run. posted / skipped (a comment with the marker exists). not_posted: GitHub refused for lack of
+    # permission (reason "permission"); the record is kept. failed: anything else. none: no diagnosis.
+    action: Literal["printed", "posted", "skipped", "not_posted", "failed", "none"]
     target: str | None = None  # "pull request #12" or "commit <sha>"
     url: str | None = None
     reason: str | None = None
+    attempts: list[str] = Field(default_factory=list)  # each target tried, and what GitHub answered
 
 
 class TriageRecord(BaseModel):
