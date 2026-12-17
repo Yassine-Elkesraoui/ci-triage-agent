@@ -18,6 +18,8 @@ Behaviour:
   when the target is the API host. ``GET /actions/jobs/{id}/logs`` answers 302 to a signed blob URL; the
   signature is a credential too, so error messages show a URL without its query.
 - **Pagination** follows ``Link: <...>; rel="next"`` on the API host only.
+- **POST** (``post_json``, the phase C service's comments only) is sent once: never retried, never redirected, so a
+  comment cannot be posted twice by the client. A rate-limit answer raises ``RateLimited``.
 """
 
 from __future__ import annotations
@@ -61,9 +63,10 @@ class Response:
 
 
 class Transport(Protocol):
-    def send(self, url: str, headers: Mapping[str, str], timeout: float) -> Response:
-        """One GET of ``url``, following no redirect. Raises ``TimeoutError`` or ``ConnectionError`` when no
-        HTTP response arrives; any HTTP status, errors included, is returned as a ``Response``."""
+    def send(self, url: str, headers: Mapping[str, str], timeout: float, method: str = "GET",
+             body: bytes | None = None) -> Response:
+        """One request (GET unless ``method`` says otherwise), following no redirect. Raises ``TimeoutError`` or
+        ``ConnectionError`` when no HTTP response arrives; any HTTP status, errors included, is a ``Response``."""
 
 
 class GitHubError(RuntimeError):
@@ -95,8 +98,9 @@ class UrllibTransport:
     def __init__(self) -> None:
         self._opener = urllib.request.build_opener(_NoRedirect)
 
-    def send(self, url: str, headers: Mapping[str, str], timeout: float) -> Response:
-        request = urllib.request.Request(url, headers=dict(headers), method="GET")
+    def send(self, url: str, headers: Mapping[str, str], timeout: float, method: str = "GET",
+             body: bytes | None = None) -> Response:
+        request = urllib.request.Request(url, data=body, headers=dict(headers), method=method)
         try:
             with self._opener.open(request, timeout=timeout) as answer:
                 return Response(answer.status, _lower(answer.headers), answer.read(), url)
@@ -198,6 +202,21 @@ class GitHubClient:
                     raise GitHubError(f"GET {safe_url(url)}: refusing a redirect that is not https", status)
                 continue
             return response
+
+    def post_json(self, path: str, data: Any) -> Response:
+        """One POST of ``data`` as JSON to the API, sent once (see the module docstring)."""
+        url = self.url(path)
+        headers = self._headers(url, JSON_ACCEPT) | {"Content-Type": "application/json"}
+        self.requests += 1
+        try:
+            response = self.transport.send(url, headers, self.timeout, method="POST",
+                                           body=json.dumps(data).encode("utf-8"))
+        except (TimeoutError, ConnectionError) as error:
+            raise GitHubError(f"POST {safe_url(url)}: {error}; not retried") from None
+        if self._rate_limit_wait(response) is not None:
+            raise RateLimited(f"POST {safe_url(url)}: rate limited (HTTP {response.status}); not retried",
+                              response.status)
+        return response
 
     def get_pages(self, path: str, params: Mapping[str, Any] | None, key: str | None,
                   limit: int | None = None) -> tuple[Response, list[Any]]:

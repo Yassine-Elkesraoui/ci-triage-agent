@@ -24,6 +24,6 @@ jobs:
           python-version: "3.11"
           cache: pip
       - name: Install
-        run: pip install -e ".[dev,agent]"
+        run: pip install -e ".[dev,agent,service]"
       - name: Run tests
         run: pytest

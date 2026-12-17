@@ -221,3 +221,6 @@ __marimo__/
 
 # Evaluation runs (python -m ci_triage.evaluation.run); official reports go in reports/
 results/
+
+# Phase C service records (ci_triage.service); local only
+live-records/

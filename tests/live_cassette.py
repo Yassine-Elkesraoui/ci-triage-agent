@@ -45,7 +45,9 @@ class CassetteTransport:
         self.sent: list[tuple[str, dict[str, str]]] = []
         self.misses: list[str] = []
 
-    def send(self, url: str, headers: Mapping[str, str], timeout: float) -> Response:
+    def send(self, url: str, headers: Mapping[str, str], timeout: float, method: str = "GET",
+             body: bytes | None = None) -> Response:
+        assert method == "GET", "the recording holds GET requests only"
         self.sent.append((url, dict(headers)))
         recorded = self.responses.get(url)
         if recorded is None:
@@ -94,9 +96,12 @@ class ScriptedTransport:
     def __init__(self, *script: Response | Exception) -> None:
         self.script = list(script)
         self.sent: list[tuple[str, dict[str, str]]] = []
+        self.bodies: list[tuple[str, bytes | None]] = []  # (method, body) of each request, in order
 
-    def send(self, url: str, headers: Mapping[str, str], timeout: float) -> Response:
+    def send(self, url: str, headers: Mapping[str, str], timeout: float, method: str = "GET",
+             body: bytes | None = None) -> Response:
         self.sent.append((url, dict(headers)))
+        self.bodies.append((method, body))
         step = self.script.pop(0)
         if isinstance(step, Exception):
             raise step
@@ -107,11 +112,16 @@ class RoutedTransport:
     """Answers by URL from ``routes`` (url -> Response); anything else is 404. Keeps every request in ``sent``."""
 
     def __init__(self, routes: Mapping[str, Response]) -> None:
-        self.routes = dict(routes)
+        self.routes = dict(routes)  # url -> Response for GET; ("POST", url) -> Response for POST
         self.sent: list[tuple[str, dict[str, str]]] = []
+        self.posts: list[tuple[str, Any]] = []  # (url, decoded JSON body) of each POST
 
-    def send(self, url: str, headers: Mapping[str, str], timeout: float) -> Response:
+    def send(self, url: str, headers: Mapping[str, str], timeout: float, method: str = "GET",
+             body: bytes | None = None) -> Response:
         self.sent.append((url, dict(headers)))
+        if method == "POST":
+            self.posts.append((url, json.loads(body or b"null")))
+            return self.routes.get(("POST", url)) or Response(201, {}, b'{"html_url": "https://github.invalid/c/1"}', url)
         return self.routes.get(url) or Response(404, {}, b'{"message": "Not Found"}', url)
 
 
@@ -124,11 +134,28 @@ def _no_network(*args: Any, **kwargs: Any) -> Any:
     raise RuntimeError("a live-source test tried to use the network")
 
 
-def forbid_network(monkeypatch) -> None:  # noqa: ANN001
-    """Make any socket connection or name lookup in the test fail loudly."""
+def forbid_network(monkeypatch, allow_loopback: bool = False) -> None:  # noqa: ANN001
+    """Make any socket connection or name lookup in the test fail loudly.
+
+    ``allow_loopback``: still let a socket connect to 127.0.0.1 by address (no name lookup). The service tests
+    need it: on Windows, asyncio's event loop (under FastAPI's TestClient) builds its self-pipe with
+    ``socket.socketpair()``, which connects to 127.0.0.1. Every other address, and every lookup, still fails."""
     import socket
 
-    monkeypatch.setattr(socket.socket, "connect", _no_network)
-    monkeypatch.setattr(socket.socket, "connect_ex", _no_network)
+    if not allow_loopback:
+        monkeypatch.setattr(socket.socket, "connect", _no_network)
+        monkeypatch.setattr(socket.socket, "connect_ex", _no_network)
+    else:
+        connect, connect_ex = socket.socket.connect, socket.socket.connect_ex
+
+        def _loopback(real):  # noqa: ANN001, ANN202
+            def guarded(self, address, *args, **kwargs):  # noqa: ANN001, ANN202
+                if not (isinstance(address, tuple) and address and address[0] == "127.0.0.1"):
+                    _no_network()
+                return real(self, address, *args, **kwargs)
+            return guarded
+
+        monkeypatch.setattr(socket.socket, "connect", _loopback(connect))
+        monkeypatch.setattr(socket.socket, "connect_ex", _loopback(connect_ex))
     monkeypatch.setattr(socket, "create_connection", _no_network)
     monkeypatch.setattr(socket, "getaddrinfo", _no_network)
