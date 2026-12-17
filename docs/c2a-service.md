@@ -33,6 +33,7 @@ anywhere, it reads that target's comments and skips it if one already holds the 
 | `GITHUB_TOKEN` | always | reading runs, jobs, logs and files (read-only token) |
 | `GEMINI_API_KEY` | always | agent v2 on rule 7 |
 | `DRY_RUN` | no; default `1` | `1`: print the comment; `0`: post it |
+| `SHOW_FIX` | no; default `0` | `1`: show the suggested fix in comments (hidden by default: exact in 1 of 21 scorable phase B cases); the record stores it either way |
 | `GITHUB_WRITE_TOKEN` | with `DRY_RUN=0` (the launcher requires it always) | posting comments, and reading existing ones for the marker check |
 
 The service prints only whether each secret is set. Records are scrubbed of every secret before they are written.

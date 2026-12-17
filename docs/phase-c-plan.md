@@ -65,6 +65,24 @@ and produce a diagnosis for a failing run.
    - The service's dry run (`DRY_RUN=1`, the default) prints the comment it would post.
    - Posting will use a separate token, `GITHUB_WRITE_TOKEN`. The read token stays read-only.
 
+## C2a review decisions (2026-12-17, presentation only: no predictor, config or prompt changed)
+
+7. **The suggested fix is hidden in live comments.**
+   - On the phase B holdout (hybrid v1, Gemini, log-only), the fix was exact in only 1 of the 21 cases whose fix
+     can be scored automatically (`results/b3-analysis/b3-analysis.md`).
+   - So the service's `show_fix` setting (`SHOW_FIX`) defaults to off. The comment then has no fix block, and its
+     "Unverified suggestions" section ends with "No fix is suggested: in phase B, the fix was exact in only 1 of 21
+     cases that could be scored."
+   - The suspect file (13/30 right on the holdout) and the recommended action stay, as unverified suggestions.
+     The test-file warning still applies to the suspect file.
+   - The local record still stores the fix.
+8. **Demos go through pull requests, which are closed without merging.**
+   - The lab's CI (`.github/workflows/ci.yml`) runs only on a push to main and on a pull request into main.
+     Pushing a demo branch alone starts no run, and nothing is ever merged into the lab's main.
+   - Each demo is a branch from main (`demo-1`, `demo-2`), opened as a pull request into main. Its run then lists
+     the PR, so the comment goes on the PR. Afterwards the PR is closed unmerged and the branch deleted.
+   - Every banked lab run so far was a push to main, with no PR attached.
+
 ## Steps
 
 Each step has one success check. A step is done when its check passes and the result is committed.

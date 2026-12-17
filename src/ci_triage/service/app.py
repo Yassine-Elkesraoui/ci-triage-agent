@@ -48,7 +48,7 @@ class Service:
     def handle(self, request: TriageRequest) -> None:
         record = self.triager.run(request, self.received.pop(request.key, None))
         if record.diagnosis is not None:
-            record.comment = comment.render(record)
+            record.comment = comment.render(record, self.settings.show_fix)
             try:
                 record.post = self.poster.deliver(record.repo, record.run_id, record.comment)
             except Exception as error:  # noqa: BLE001

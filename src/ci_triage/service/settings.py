@@ -25,6 +25,7 @@ class Settings:
     read_token: str | None = field(repr=False)
     write_token: str | None = field(repr=False)
     dry_run: bool = True
+    show_fix: bool = False  # SHOW_FIX: put the suggested fix in comments (phase B: exact in 1 of 21 scorable cases)
     records_dir: Path = RECORDS_DIR
     ledger_file: Path = LEDGER_FILE
 
@@ -36,13 +37,14 @@ class Settings:
             raise SystemExit("GITHUB_WEBHOOK_SECRET is not set: the service refuses to start without it")
         settings = cls(webhook_secret=secret.encode("utf-8"), read_token=env.get("GITHUB_TOKEN") or None,
                        write_token=env.get("GITHUB_WRITE_TOKEN") or None, dry_run=_flag(env.get("DRY_RUN"), True),
+                       show_fix=_flag(env.get("SHOW_FIX"), False),
                        records_dir=Path(env.get("LIVE_RECORDS_DIR") or RECORDS_DIR))
         if not settings.dry_run and settings.write_token is None:
             raise SystemExit("DRY_RUN is off but GITHUB_WRITE_TOKEN is not set")
         return settings
 
     def describe(self) -> str:
-        return (f"dry_run={self.dry_run}, GITHUB_WEBHOOK_SECRET set: True, GITHUB_TOKEN set: {self.read_token is not None}, "
+        return (f"dry_run={self.dry_run}, show_fix={self.show_fix}, GITHUB_WEBHOOK_SECRET set: True, GITHUB_TOKEN set: {self.read_token is not None}, "
                 f"GITHUB_WRITE_TOKEN set: {self.write_token is not None}, records: {self.records_dir}")
 
 

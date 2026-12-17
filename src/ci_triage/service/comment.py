@@ -3,8 +3,12 @@
 The layout separates what phase B validated from what it did not:
 1. a hidden marker with the run id, so a run is never commented on twice;
 2. the diagnosis: category, failing step and job, root cause, and the grounded evidence;
-3. "Unverified suggestions": the suspect file, the suggested fix and the recommended action. If the file or the
-   fix is a test (``touches_test``), a line says to fix the app instead if the app's change was not intended;
+3. "Unverified suggestions": the suspect file and the recommended action. If the file is a test
+   (``touches_test``), a line says to fix the app instead if the app's change was not intended.
+   - The suggested fix is shown only with ``show_fix`` (setting ``SHOW_FIX``, default off), since phase B found it
+     exact in only 1 of 21 scorable cases. Off, the section ends with ``NO_FIX`` instead. The record still stores
+     the fix either way.
+   - With ``show_fix`` on, the fix is shown too, and a fix that names or asserts like a test also gets the warning;
 4. the footer: which path decided, the calls, tokens and time, phase B's holdout numbers for this setup
    (``HOLDOUT``), and a line saying the diagnosis is automated and can be wrong.
 
@@ -37,6 +41,8 @@ from ci_triage.tools.models import ToolCall
 MARKER = "<!-- ci-triage-agent:run-id={run_id} -->"
 # Phase B holdout, hybrid v1, Gemini, log-only (results/b3-analysis/b3-analysis.md): (right, out of).
 HOLDOUT = {"category": (25, 30), "suspect_file": (13, 30), "exact_fix": (1, 21)}
+NO_FIX = ("No fix is suggested: in phase B, the fix was exact in only {right} of {scored} cases that could be "
+          "scored.").format(right=HOLDOUT["exact_fix"][0], scored=HOLDOUT["exact_fix"][1])
 TEST_WARNING = "This suggestion changes a test. If the app's change was not intended, fix the app instead."
 _TEST_PATH = re.compile(r"(?:^|/)(?:tests?|__tests__|spec)/|(?:^|/)test_[^/]*$|_test\.[a-z]+$|\.(?:test|spec)\.[a-z]+$"
                         r"|(?:^|/)conftest\.py$", re.IGNORECASE)
@@ -122,10 +128,12 @@ def is_test_path(path: str | None) -> bool:
     return bool(path) and bool(_TEST_PATH.search(path.replace("\\", "/").strip()))
 
 
-def touches_test(diagnosis: Diagnosis) -> bool:
-    """A heuristic: the suspect file is a test file, or the fix names one or asserts like a test does."""
+def touches_test(diagnosis: Diagnosis, include_fix: bool = True) -> bool:
+    """A heuristic: the suspect file is a test file, or (``include_fix``) the fix names one or asserts like a test."""
     if is_test_path(diagnosis.suspect_file):
         return True
+    if not include_fix:
+        return False
     fix = diagnosis.suggested_fix or ""
     return any(is_test_path(token) for token in _PATH_TOKEN.findall(fix)) or \
         any(line.lstrip().startswith("assert ") for line in fix.splitlines())
@@ -154,8 +162,8 @@ def holdout_line() -> str:
             f"(the cases whose fix could be scored automatically).")
 
 
-def render(record: TriageRecord) -> str:
-    """The comment for a record that holds a diagnosis."""
+def render(record: TriageRecord, show_fix: bool = False) -> str:
+    """The comment for a record that holds a diagnosis; the suggested fix only with ``show_fix``."""
     if record.diagnosis is None:
         raise ValueError("no diagnosis, so no comment")
     d = Diagnosis.model_validate(record.diagnosis)
@@ -180,12 +188,13 @@ def render(record: TriageRecord) -> str:
               "#### Unverified suggestions",
               "",
               f"- **Suspect file:** {inline(d.suspect_file) if d.suspect_file else 'none named'}",
-              f"- **Recommended action:** `{d.recommended_action.value}`",
-              "- **Suggested fix:**",
-              "",
-              block(d.suggested_fix) if d.suggested_fix else "_none suggested_",
-              ""]
-    if touches_test(d):
+              f"- **Recommended action:** `{d.recommended_action.value}`"]
+    if show_fix:
+        lines += ["- **Suggested fix:**", "", block(d.suggested_fix) if d.suggested_fix else "_none suggested_"]
+    lines.append("")
+    if touches_test(d, include_fix=show_fix):
         lines += [f"> {TEST_WARNING}", ""]
+    if not show_fix:
+        lines += [f"_{NO_FIX}_", ""]
     lines += ["---", "", decided_line(record), "", stats_line(record), "", holdout_line(), "", DISCLAIMER]
     return "\n".join(lines) + "\n"

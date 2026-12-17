@@ -153,7 +153,8 @@ def test_dry_run_is_the_default_and_no_secret_is_described():
     env = {"GITHUB_WEBHOOK_SECRET": "webhook-secret-value", "GITHUB_TOKEN": "read-token-value",
            "GITHUB_WRITE_TOKEN": "write-token-value", "GEMINI_API_KEY": "gemini-key-value"}
     s = Settings.from_env(env)
-    assert s.dry_run
+    assert s.dry_run and not s.show_fix
+    assert Settings.from_env(env | {"SHOW_FIX": "1"}).show_fix and not Settings.from_env(env | {"SHOW_FIX": "0"}).show_fix
     assert not Settings.from_env(env | {"DRY_RUN": "0"}).dry_run
     assert Settings.from_env(env | {"DRY_RUN": "1"}).dry_run
     text = s.describe() + repr(s)
@@ -291,25 +292,39 @@ def record(**kwargs) -> TriageRecord:
     return TriageRecord(**(base | kwargs))
 
 
-def test_the_comment_has_every_part_in_order():
+HOLDOUT_LINE = ("In our holdout evaluation (phase B, 30 cases, log-only) this setup got the category right in 25/30 "
+                "cases, the suspect file in 13/30, and the exact fix in 1/21 (the cases whose fix could be scored "
+                "automatically).")
+
+
+def test_the_comment_has_every_part_in_order_and_no_fix_by_default():
     text = comment_mod.render(record())
     assert text.startswith("<!-- ci-triage-agent:run-id=42 -->\n")
     parts = ["**Category:** `build`", "**Failing step:** `Build image` in job `Docker image builds`",
              "**Root cause:**", "**Evidence**", "from the log:", QUOTE, "_1 quote left out: not found verbatim",
              "#### Unverified suggestions", "**Suspect file:** `Dockerfile`", "**Recommended action:** `fix_build`",
-             "**Suggested fix:**", "FROM python:3.11-slim AS builder",
-             f"**Decided by rules** (rule 3: {RULE_NAMES['3']}).",
+             "_No fix is suggested: in phase B, the fix was exact in only 1 of 21 cases that could be scored._",
+             "---", f"**Decided by rules** (rule 3: {RULE_NAMES['3']}).",
              "Model calls: 0 (0 attempts) · tokens in/out: 0/0 · GitHub requests: 9 · time: 1.2 s · mode: log-only",
-             "In our holdout evaluation (phase B, 30 cases, log-only) this setup got the category right in 25/30 "
-             "cases, the suspect file in 13/30, and the exact fix in 1/21 (the cases whose fix could be scored "
-             "automatically).",
-             "automated diagnosis", "can be wrong"]
+             HOLDOUT_LINE, "automated diagnosis", "can be wrong"]
     positions = [text.index(part) for part in parts]
     assert positions == sorted(positions)
+    assert "Suggested fix" not in text and "FROM python:3.11-slim" not in text and "nested fence" not in text
     assert text.count("<!-- ci-triage-agent:run-id=") == 1
     assert comment_mod.TEST_WARNING not in text  # the Dockerfile is not a test
-    head, unverified = text.split("#### Unverified suggestions")
-    assert "Dockerfile" not in head.split("**Root cause:**")[0]  # the file is not shown as validated
+    head, _ = text.split("#### Unverified suggestions")
+    assert "Dockerfile" not in head  # the file is not shown as validated
+    section = text.split("#### Unverified suggestions")[1].split("\n---\n")[0]
+    assert section.rstrip().endswith(f"_{comment_mod.NO_FIX}_")  # the section ends with it
+
+
+def test_with_show_fix_the_fix_is_shown_and_the_no_fix_line_is_not():
+    text = comment_mod.render(record(), show_fix=True)
+    parts = ["#### Unverified suggestions", "**Suspect file:** `Dockerfile`", "**Recommended action:** `fix_build`",
+             "- **Suggested fix:**", "FROM python:3.11-slim AS builder", "---", HOLDOUT_LINE]
+    positions = [text.index(part) for part in parts]
+    assert positions == sorted(positions)
+    assert comment_mod.NO_FIX not in text
 
 
 def test_the_holdout_numbers_are_phase_bs():
@@ -326,19 +341,28 @@ def test_the_holdout_numbers_are_phase_bs():
     assert comment_mod.HOLDOUT == {"category": (25, 30), "suspect_file": (13, 30), "exact_fix": (1, 21)}
 
 
-@pytest.mark.parametrize("change, warned", [
-    ({}, False),
-    ({"suspect_file": "tests/test_app.py"}, True),
-    ({"suspect_file": "api/main.py", "suggested_fix": "In tests/test_app.py, expect state."}, True),
-    ({"suspect_file": "api/main.py", "suggested_fix": '    assert body["state"] == "running"'}, True),
-    ({"suspect_file": "api/main.py", "suggested_fix": 'return {"status": "running"}'}, False),
-    ({"suspect_file": None, "suggested_fix": None}, False),
+@pytest.mark.parametrize("change, warned_hidden, warned_shown", [
+    ({}, False, False),
+    ({"suspect_file": "tests/test_app.py"}, True, True),
+    ({"suspect_file": "api/main.py", "suggested_fix": "In tests/test_app.py, expect state."}, False, True),
+    ({"suspect_file": "api/main.py", "suggested_fix": '    assert body["state"] == "running"'}, False, True),
+    ({"suspect_file": "api/main.py", "suggested_fix": 'return {"status": "running"}'}, False, False),
+    ({"suspect_file": None, "suggested_fix": None}, False, False),
 ])
-def test_a_suggestion_that_changes_a_test_is_flagged(change, warned):
-    text = comment_mod.render(record(diagnosis=DIAGNOSIS | change))
-    assert (comment_mod.TEST_WARNING in text) is warned
-    if warned:
-        assert text.index(comment_mod.TEST_WARNING) > text.index("#### Unverified suggestions")
+def test_a_suggestion_that_changes_a_test_is_flagged(change, warned_hidden, warned_shown):
+    """The suspect file is always checked; the fix only when it is shown."""
+    for show_fix, warned in ((False, warned_hidden), (True, warned_shown)):
+        text = comment_mod.render(record(diagnosis=DIAGNOSIS | change), show_fix=show_fix)
+        assert (comment_mod.TEST_WARNING in text) is warned, show_fix
+        if warned:
+            assert text.index(comment_mod.TEST_WARNING) > text.index("#### Unverified suggestions")
+        if warned and not show_fix:
+            assert text.index(comment_mod.TEST_WARNING) < text.index(comment_mod.NO_FIX)
+
+
+def test_the_no_fix_line_comes_from_the_holdout_numbers():
+    assert comment_mod.NO_FIX == ("No fix is suggested: in phase B, the fix was exact in only 1 of 21 cases that "
+                                  "could be scored.")
 
 
 def test_the_comment_says_when_agent_v2_on_gemini_decided():
@@ -351,7 +375,7 @@ def test_the_comment_says_when_agent_v2_on_gemini_decided():
 
 
 def test_model_text_cannot_mention_anyone_fake_a_marker_or_break_a_fence():
-    text = comment_mod.render(record())
+    text = comment_mod.render(record(), show_fix=True)
     assert "@someone" not in text and "@⁠someone" in text
     assert "<!-- x -->" not in text
     body = text.split("\n", 1)[1]
@@ -548,6 +572,7 @@ def test_end_to_end_rules_decide_and_the_dry_run_prints(tmp_path):
     assert rec.post.action == "printed" and rec.post.target == f"commit {CASE.eval_commit}"
     assert rec.diagnosis["category"] == "build" and rec.comment and printed == [printed[0]]
     assert "Decided by rules** (rule 3" in rec.comment and rec.comment in printed[0]
+    assert "Suggested fix" not in rec.comment and comment_mod.NO_FIX in rec.comment
     assert {call["tool"] for call in rec.tool_calls} >= {"get_run", "get_jobs", "extract_failure_block"}
     assert "get_commit" not in {c["tool"] for c in rec.tool_calls if c["available"]}  # log-only
     assert "read-token-for-tests" not in (service.settings.records_dir / "Yassine-Elkesraoui__ci-triage-lab" /
@@ -570,6 +595,9 @@ def test_end_to_end_agent_v2_decides_on_rule_7(tmp_path):
     assert rec.model == "gemini-3.5-flash-lite"
     assert [q.quote for q in rec.grounded_quotes] == [QUOTE] and rec.quotes_left_out == 1
     assert "**Decided by agent v2 (Gemini)**" in rec.comment and "Model calls: 1 (1 attempts)" in rec.comment
+    assert rec.diagnosis["suggested_fix"] == answer["suggested_fix"]  # the record stores the fix ...
+    assert "FROM python:3.11-slim" not in rec.comment and "Suggested fix" not in rec.comment  # ... the comment hides it
+    assert comment_mod.NO_FIX in rec.comment
     assert rec.config == {"agent_config_sha256": V2.sha256, "agent_prompt_sha256": V2.prompt.sha256}
 
 
