@@ -35,9 +35,35 @@ and produce a diagnosis for a failing run.
 2. **The first watched repository is ci-triage-lab** (`Yassine-Elkesraoui/ci-triage-lab`). Its redaction
    policy is the replay's (path blocks, commit messages and run titles redacted, label markers scrubbed,
    neutral identity), so the live predictor reads the same kind of data it was evaluated on.
-3. **Still open: the model and the hosting.** Also open, and decided with them in C2: the evaluation mode
-   used live (log-only, as the phase B headline, or full). These are decided and written down before the first
-   live model call.
+3. **The model, the hosting and the mode were open after C1. They are decided in C2 (below).**
+
+## C2 decisions (2026-12-17, before any C2 code)
+
+1. **Model: `gemini-3.5-flash-lite`**, through the frozen agent v2 Gemini settings (`configs/agent_v2.toml`: temperature
+   0, seed 42, thinking level minimal, 1,536 output tokens, 8 turns, one repair call). The pacing (10 requests per
+   minute) and the daily cap (450 attempts per Pacific-time day) stay as frozen. The cap is counted in the same ledger
+   file as the phase A and B runners (`results/llm_call_ledger.json`), so it holds across all of them.
+2. **Hosting: my laptop**, exposed with a cloudflared quick tunnel only while demoing.
+   - A quick tunnel gets a new random URL each time it starts, so the webhook's URL on GitHub must be updated for each
+     demo.
+   - GitHub does not retry a failed delivery on its own, so failures while the tunnel or the laptop is down are lost
+     unless redelivered by hand.
+   - The URL is public while the tunnel runs, so the webhook signature is the only gate.
+3. **Live mode: log-only.**
+   - It matches the replay exactly (C1 parity: the bundle and the rules' decision on all 6 cases), and it is phase B's
+     headline condition.
+   - Full mode stays off until a run can record whether a baseline was found. C1 showed that live `list_runs` shows
+     only the newest ~19 runs, so full mode can silently get no diff.
+4. **Blocked paths become a per-repository config.** The lab's list applies only to ci-triage-lab. A repository with
+   no entry gets none of the lab's blocks.
+5. **The lab's `CLAUDE.md` must be on the lab's blocked list before anyone edits it.**
+   - Today it describes the application under test and is served by the replay.
+   - Once edited to describe the lab, it would describe the dataset.
+   - It is blocked from C2 on, and that is a new live-vs-replay difference beyond those in the C1 parity report:
+     the replay serves it, live refuses it.
+6. **Nothing is posted to GitHub in C2a.**
+   - The service's dry run (`DRY_RUN=1`, the default) prints the comment it would post.
+   - Posting will use a separate token, `GITHUB_WRITE_TOKEN`. The read token stays read-only.
 
 ## Steps
 
@@ -46,7 +72,7 @@ Each step has one success check. A step is done when its check passes and the re
 | step | what | success check |
 |---|---|---|
 | C1 | **Live GitHub source.** A `GitHubSource` over the REST API with the read-only `GITHUB_TOKEN`, with the same interface as `ReplaySource`, so every tool reads live data. The replay's path blocks are applied (the lab's `injections/`, label and dataset files, and the D1 release files are refused). It handles pagination, timeouts, retries on 5xx, rate limits and the job-log redirect. Offline tests run on recorded responses, plus a CLI that prints the evidence bundle for a repo and run id. No model call. | For 6 lab v1.1 cases, one per category, every tool called through live and replay with the same arguments gives identical output, or a difference listed and explained as expected. CI is green with no network. |
-| C2 | **Model, hosting and mode decision.** A written decision record: which model (hosted or local), where the live triager runs, which mode, and the call budget. | The decision record is committed before the first live model call, and nothing in it changes a frozen file. |
+| C2 | **Model, hosting and mode decision** (above), then **C2a: the webhook service.** It verifies GitHub's signature, takes failed `workflow_run` events for configured repositories and triages each in the background with the live source and hybrid v1 in log-only mode. It writes one local record per run and prints, in a dry run, the comment it would post. It is tested offline, then in one local dry run. | The decisions are committed before any C2 code. The offline tests pass in CI. One correctly signed payload for a real failed lab run gives a record and a printed comment, with nothing posted. |
 | C3 | **Live triage runner.** A runner that takes a repo and run id, builds the live toolkit, runs hybrid v1 unchanged and writes one record per run: the diagnosis, `decided_by`, the rule that fired, every tool call and model call, and the environment. | On recorded responses with a scripted model, the runner's record equals what `HybridPredictor` gives on the same inputs. One live run on an existing lab failure writes a complete record. |
 | C4 | **Demo failures.** New failures on ci-triage-lab, each written to a plan with its intended category recorded before it runs. Commit messages and branch names are neutral (see below). | Every planned demo run failed on GitHub, and a check finds no category hint in any commit message, branch name or run title. |
 | C5 | **Watching.** A failed run on the watched repository is triaged without a manual step, in the C2 hosting. | A new failing run on ci-triage-lab gets a record from the runner with no manual step after the push. |
