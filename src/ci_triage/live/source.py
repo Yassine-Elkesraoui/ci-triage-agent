@@ -23,6 +23,7 @@ Differences from the replay, by design:
 - **Refs.** ``None`` and ``HEAD`` mean the commit under triage, as in the replay. Other refs (a sha, a prefix,
   a branch or a tag) are resolved by GitHub; in the replay, ``main`` also meant the eval commit.
 - **README.md** is refused here; the replay serves the application's README in its place (policy, rule 6).
+  **CLAUDE.md** is refused here (C2 decision 5); the replay serves it.
 
 Missing data (404, 410, 422) is ``NotAvailable``. An API failure (retries exhausted, rate limited, access
 refused) raises ``GitHubError``; the toolkit turns it into "internal error while running the tool" and records

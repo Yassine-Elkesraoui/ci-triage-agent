@@ -1,0 +1,21 @@
+# Phase C: the repositories the live service watches, and what the live source withholds from each.
+# Not a phase B config. Read by ci_triage.live.policy. A repository with no entry here is not watched by the
+# service, and if read live anyway (the evidence CLI), it gets no blocked paths and no identity rewrite.
+#
+# blocked_paths: files or directories never read, listed or shown in a diff, at any ref. Case is ignored, and a
+#   directory blocks everything under it.
+# identity: literal strings (case ignored) replaced everywhere in what is served (replay redaction rule 4).
+
+[repos."Yassine-Elkesraoui/ci-triage-lab"]
+blocked_paths = [
+    "injections",          # the lab's records, specs, logs, labels, index and API snapshots (replay rule 3)
+    "README.md",           # D1 release files (replay rule 6): the dataset README,
+    "LICENSE",             #   the lab's license,
+    "docs/app-README.md",  #   and the app README it moved
+    "CHANGELOG.md",        # the dataset changelog added in lab v1.1 (names the holdout's cases and families)
+    "CLAUDE.md",           # C2 decision 5: blocked before anyone edits it to describe the lab
+]
+identity = [
+    { find = "Yassine-Elkesraoui", replace = "example-org" },
+    { find = "ci-triage-lab", replace = "app" },
+]

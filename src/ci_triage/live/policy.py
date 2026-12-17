@@ -1,24 +1,26 @@
-"""What the live source withholds or rewrites for a watched repository: the replay's redaction, applied live.
+"""What the live source withholds or rewrites for a repository: the replay's redaction, applied live, per repository.
 
-A repository is watched only with a ``RepoPolicy``; ``policy_for`` refuses any other, so nothing is served
-from a repository nobody has decided how to redact. Phase C watches one repository, ci-triage-lab.
+The policies come from ``configs/live/repos.toml``, keyed by ``owner/name`` (case ignored). A repository with an
+entry there is *watched*: the service acts on its failures. A repository without one gets ``RepoPolicy.none``:
+nothing blocked and no identity rewrite, so the lab's blocks never apply to another repository. The lab's entry
+lists the replay's own blocked paths (``ci_triage.replay.redaction``), and a test checks that it still does.
 
-The lab's policy is built from the replay's own constants (``ci_triage.replay.redaction``), imported, not
-copied, so the two cannot drift apart:
-
+The lab's entry:
 - **Blocked paths** (replay rules 3 and 6). Never read, listed or shown in a diff, at any ref:
   - ``injections/``, the lab's records, specs, logs, labels, index and API snapshots (``HIDDEN_PATHS``);
   - ``README.md``, ``LICENSE`` and ``docs/app-README.md``, the D1 release files (``LAB_RELEASE_FILES``). The
     replay serves README.md as the application's README from before the release; the live source cannot do
     that without lab history, so it refuses the file instead;
   - ``CHANGELOG.md``, the dataset changelog that lab v1.1 added (it names the holdout's cases, families and
-    files). It came after every holdout case, so the replay never needed a rule for it; live, today's main
-    has it.
+    files). It came after every holdout case, so the replay never needed a rule for it;
+  - ``CLAUDE.md`` (C2 decision 5), blocked before anyone edits it to describe the lab. The replay serves it.
   Matching ignores case and applies to a path and everything under it. Refusals say "not found", like the
   replay's, so they do not reveal what exists.
+- **Neutral identity** (rule 4): the lab's owner and name become ``example-org`` and ``app``.
+
+For every repository, watched or not:
 - **Runs and commits** (rules 1, 2 and 5): run titles and commit messages are ``<redacted>``, and any string
   in run or job JSON that still matches a label marker is too (``redact_run``, ``redact_jobs``).
-- **Neutral identity** (rule 4): the lab's owner and name become ``example-org`` and ``app``.
 - **Logs, files and patches.** The replay serves them verbatim (apart from rule 4) because its leak tests
   checked every one. Live text cannot be checked in advance, so any line matching a label marker becomes
   ``<redacted>``. On the lab's cases no served line matches (the replay's leak tests), so this changes nothing
@@ -28,12 +30,17 @@ copied, so the two cannot drift apart:
 from __future__ import annotations
 
 import re
+import tomllib
 from dataclasses import dataclass
+from pathlib import Path
 
-from ci_triage.replay.redaction import HIDDEN_PATHS, IDENTITY, LAB_RELEASE_FILES, LABEL_MARKERS, REDACTED
+from pydantic import BaseModel, ConfigDict, Field
+
+from ci_triage.labpaths import REPO_ROOT
+from ci_triage.replay.redaction import LABEL_MARKERS, REDACTED
 
 LAB_REPO = "Yassine-Elkesraoui/ci-triage-lab"
-LAB_DATASET_FILES = ("CHANGELOG.md",)  # lab files outside injections/ that the replay had no need to hide
+REPOS_CONFIG = REPO_ROOT / "configs" / "live" / "repos.toml"
 
 
 @dataclass(frozen=True)
@@ -41,6 +48,11 @@ class RepoPolicy:
     repo: str  # owner/name
     blocked_paths: tuple[str, ...]  # files or directories; a directory blocks everything under it
     identity: tuple[tuple[re.Pattern[str], str], ...]
+
+    @classmethod
+    def none(cls, repo: str) -> RepoPolicy:
+        """The policy of a repository with no entry in the config: nothing blocked, no identity rewrite."""
+        return cls(repo=repo, blocked_paths=(), identity=())
 
     def is_blocked(self, path: str) -> bool:
         clean = path.replace("\\", "/").strip("/").lower()
@@ -72,19 +84,42 @@ def scrub_lines(text: str) -> str:
                    for line in text.splitlines(keepends=True))
 
 
-LAB_POLICY = RepoPolicy(
-    repo=LAB_REPO,
-    blocked_paths=(*HIDDEN_PATHS, *LAB_RELEASE_FILES, *LAB_DATASET_FILES),
-    identity=IDENTITY,
-)
-
-POLICIES: dict[str, RepoPolicy] = {LAB_POLICY.repo.lower(): LAB_POLICY}
+class _Replace(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    find: str = Field(min_length=3)
+    replace: str
 
 
-def policy_for(repo: str) -> RepoPolicy:
-    """The policy of a watched repository (``owner/name``, case ignored); any other repository is refused."""
-    policy = POLICIES.get(repo.lower())
-    if policy is None:
-        watched = ", ".join(p.repo for p in POLICIES.values())
-        raise ValueError(f"{repo} is not a watched repository (no redaction policy); watched: {watched}")
-    return policy
+class _RepoEntry(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    blocked_paths: list[str] = []
+    identity: list[_Replace] = []
+
+
+def load_policies(path: Path = REPOS_CONFIG) -> dict[str, RepoPolicy]:
+    """The watched repositories' policies, by ``owner/name`` lower-cased."""
+    data = tomllib.loads(Path(path).read_text(encoding="utf-8"))
+    policies = {}
+    for repo, raw in data.get("repos", {}).items():
+        if repo.count("/") != 1:
+            raise ValueError(f"{path}: {repo!r} is not owner/name")
+        entry = _RepoEntry.model_validate(raw)
+        policies[repo.lower()] = RepoPolicy(
+            repo=repo,
+            blocked_paths=tuple(p.replace("\\", "/").strip("/") for p in entry.blocked_paths),
+            identity=tuple((re.compile(re.escape(r.find), re.IGNORECASE), r.replace) for r in entry.identity),
+        )
+    return policies
+
+
+POLICIES: dict[str, RepoPolicy] = load_policies()
+LAB_POLICY = POLICIES[LAB_REPO.lower()]
+
+
+def is_watched(repo: str, policies: dict[str, RepoPolicy] | None = None) -> bool:
+    return repo.lower() in (POLICIES if policies is None else policies)
+
+
+def policy_for(repo: str, policies: dict[str, RepoPolicy] | None = None) -> RepoPolicy:
+    """The configured policy of ``repo`` (``owner/name``, case ignored), else ``RepoPolicy.none``."""
+    return (POLICIES if policies is None else policies).get(repo.lower()) or RepoPolicy.none(repo)

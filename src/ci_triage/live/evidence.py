@@ -18,7 +18,7 @@ import sys
 
 from ci_triage.agent.config import DEFAULT_AGENT_CONFIG, load_agent_config
 from ci_triage.live.http import GitHubClient, GitHubError
-from ci_triage.live.policy import policy_for
+from ci_triage.live.policy import is_watched, policy_for
 from ci_triage.live.source import LiveSource
 from ci_triage.predictors.base import CaseView
 from ci_triage.predictors.llm_once import gather_bundle
@@ -44,11 +44,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--calls", action="store_true", help="also list the tool calls on stderr")
     args = parser.parse_args(argv)
 
-    try:
-        policy = policy_for(args.repo)
-    except ValueError as error:
-        print(f"error: {error}", file=sys.stderr)
-        return 2
+    policy = policy_for(args.repo)
+    if not is_watched(args.repo):
+        print(f"{args.repo} has no entry in configs/live/repos.toml: no paths are blocked", file=sys.stderr)
     client = GitHubClient(os.environ.get("GITHUB_TOKEN"))
     print(f"GITHUB_TOKEN set: {client.token_set}", file=sys.stderr)
     try:

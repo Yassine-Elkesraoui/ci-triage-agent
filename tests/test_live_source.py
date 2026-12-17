@@ -28,6 +28,7 @@ TOKEN = "test-token-0000-wxyz"
 # What the recording shows differently from the replay, and why (the parity report gives the same reasons):
 EXPECTED_DIFFERENCES = {
     # README.md: the replay serves the application's README (redaction rule 6); the live source refuses it.
+    # CLAUDE.md: the replay serves it; the live source refuses it (C2 decision 5).
     'get_file {"path": ""}',
     # The recorded run listing is today's newest runs, none before this case's run, so in full mode neither the
     # bundle nor the rules find a baseline: no diff (parity report, pass B).
@@ -91,7 +92,7 @@ def test_live_matches_the_replay_except_where_expected(live, cassette):
     assert differing == EXPECTED_DIFFERENCES
     replay_root = {entry["name"] for entry in replay_out['get_file {"path": ""}']["entries"]}
     live_root = {entry["name"] for entry in live_out['get_file {"path": ""}']["entries"]}
-    assert replay_root - live_root == {"README.md"} and live_root <= replay_root
+    assert replay_root - live_root == {"README.md", "CLAUDE.md"} and live_root <= replay_root
     assert "no earlier successful run found" in live_out["bundle full"]
 
 

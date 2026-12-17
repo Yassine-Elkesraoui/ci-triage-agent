@@ -6,17 +6,19 @@ redaction policy is refused. The tree data is the recorded one (``tests/data/liv
 real ``injections/``, README.md, LICENSE and docs/ entries.
 """
 
+import base64
 import json
+import re
 
 import pytest
 from conftest import ALL_CASES
 from live_cassette import CASE_ID, DATA, CassetteTransport, RoutedTransport, forbid_network, json_response
 
 from ci_triage.github_source import NotAvailable
-from ci_triage.live import LAB_POLICY, LAB_REPO, GitHubClient, LiveSource, policy_for
+from ci_triage.live import LAB_POLICY, LAB_REPO, GitHubClient, LiveSource, is_watched, load_policies, policy_for
 from ci_triage.live.http import Response
 from ci_triage.live.policy import scrub_lines
-from ci_triage.replay.redaction import HIDDEN_PATHS, LAB_RELEASE_FILES, REDACTED
+from ci_triage.replay.redaction import HIDDEN_PATHS, IDENTITY, LAB_RELEASE_FILES, REDACTED
 from ci_triage.tools import Mode, make_toolkit
 
 CASE = next(case for case in ALL_CASES if case.case_id == CASE_ID)
@@ -29,11 +31,11 @@ BLOCKED = (
     f"injections/{CASE_ID}.json", f"injections/specs/{CASE_ID}.json", f"injections/logs/{CASE_ID}.log",
     "injections/api/runs-main.json", f"injections/api/{CASE.eval_run_id}/jobs.json", "injections/holdout_log.md",
     "injections/holdout_plan.md", "injections/run_injection.py", "injections/tests",
-    "README.md", "LICENSE", "docs/app-README.md", "CHANGELOG.md",
+    "README.md", "LICENSE", "docs/app-README.md", "CHANGELOG.md", "CLAUDE.md",
 )
 SPELLINGS = (
     "Injections/index.json", "INJECTIONS", "injections/", "/injections/index.json", "injections\\index.json",
-    "readme.md", "README.MD", "/README.md", "License", "DOCS/APP-README.MD", "changelog.md",
+    "readme.md", "README.MD", "/README.md", "License", "DOCS/APP-README.MD", "changelog.md", "claude.md",
 )
 TRAVERSALS = ("./README.md", "tests/../README.md", "docs/../injections/index.json", "api/../../injections", "a//b")
 
@@ -53,9 +55,11 @@ def live(cassette):
     return LiveSource(LAB_REPO, CASE.eval_run_id, GitHubClient("test-token", transport=cassette))
 
 
-def test_the_policy_covers_every_replay_rule_and_the_dataset_changelog():
-    assert set(HIDDEN_PATHS) | set(LAB_RELEASE_FILES) | {"CHANGELOG.md"} == set(LAB_POLICY.blocked_paths)
-    assert policy_for("yassine-elkesraoui/CI-TRIAGE-LAB") is LAB_POLICY
+def test_the_labs_entry_covers_every_replay_rule_the_changelog_and_claude_md():
+    assert set(HIDDEN_PATHS) | set(LAB_RELEASE_FILES) | {"CHANGELOG.md", "CLAUDE.md"} == set(LAB_POLICY.blocked_paths)
+    assert policy_for("yassine-elkesraoui/CI-TRIAGE-LAB") is LAB_POLICY and is_watched(LAB_REPO)
+    assert [(p.pattern, p.flags & re.IGNORECASE, r) for p, r in LAB_POLICY.identity] == \
+        [(re.escape(p.pattern), re.IGNORECASE, r) for p, r in IDENTITY]  # the replay's rule 4
 
 
 @pytest.mark.parametrize("path", BLOCKED + SPELLINGS)
@@ -100,7 +104,7 @@ def test_no_listing_shows_a_blocked_path(live, cassette):
                     stack.append(entry["path"])
         assert "api/main.py" in seen and ".github/workflows/ci.yml" in seen
         root = {entry["name"] for entry in live.get_file("", ref)["entries"]}
-        assert not root & {"injections", "README.md", "LICENSE", "docs"}  # docs/ holds only a release file
+        assert not root & {"injections", "README.md", "LICENSE", "docs", "CLAUDE.md"}  # docs/ holds only a release file
     assert cassette.misses == []
 
 
@@ -110,7 +114,7 @@ def test_the_recorded_tree_does_hold_the_blocked_files(cassette):
     paths = {entry["path"] for tree in trees for entry in json.loads(tree["body"])["tree"]}
     # The case's own record came after its run; an earlier case's record, spec and log were already there.
     assert {"injections/index.json", "injections/inj-001.json", "injections/specs/inj-001.json",
-            "injections/logs/inj-001.log", "README.md", "LICENSE", "docs/app-README.md"} <= paths
+            "injections/logs/inj-001.log", "README.md", "LICENSE", "docs/app-README.md", "CLAUDE.md"} <= paths
 
 
 # -- diffs, logs and unwatched repositories: synthetic responses ----------------------------------------------
@@ -168,8 +172,37 @@ def test_the_identity_is_neutralised_in_logs():
     assert synthetic([], log).get_job_log(7) == "/home/runner/work/app/app\nexample-org\n"
 
 
-def test_an_unwatched_repository_is_refused_before_any_request():
-    transport = RoutedTransport({})
-    with pytest.raises(ValueError, match="not a watched repository"):
-        LiveSource("someone/else", 1, GitHubClient(None, transport=transport))
-    assert transport.sent == []
+def test_a_repo_without_an_entry_gets_no_lab_blocks():
+    assert not is_watched("someone/else")
+    policy = policy_for("someone/else")
+    assert policy.blocked_paths == () and policy.identity == ()
+    head, tree_sha = "d" * 40, "e" * 40
+    entries = [{"path": p, "type": "blob", "sha": f"{n:040x}", "mode": "100644"}
+               for n, p in enumerate(("README.md", "CLAUDE.md", "injections/index.json", "LICENSE"), start=1)]
+    entries.append({"path": "injections", "type": "tree", "sha": tree_sha, "mode": "040000"})
+    base = "https://api.github.com/repos/someone/else"
+    routes = {f"{base}/actions/runs/1": json_response({"id": 1, "head_sha": head}),
+              f"{base}/git/trees/{head}?recursive=1": json_response({"tree": entries, "truncated": False})}
+    for n, entry in enumerate(entries[:4], start=1):
+        routes[f"{base}/git/blobs/{entry['sha']}"] = json_response(
+            {"encoding": "base64", "content": base64.b64encode(b"ci-triage-lab text\n").decode()})
+    source = LiveSource("someone/else", 1, GitHubClient(None, transport=RoutedTransport(routes)))
+    assert source.policy == policy
+    for path in ("README.md", "CLAUDE.md", "injections/index.json", "LICENSE"):
+        assert source.get_file(path)["content"] == "ci-triage-lab text\n", path  # served, and not neutralised
+    assert {e["name"] for e in source.get_file("")["entries"]} == {"README.md", "CLAUDE.md", "LICENSE", "injections"}
+
+
+def test_a_custom_config_is_read(tmp_path):
+    config = tmp_path / "repos.toml"
+    config.write_text('[repos."a/b"]\nblocked_paths = ["secret/", "x.md"]\n'
+                      'identity = [{ find = "acme", replace = "org" }]\n', encoding="utf-8")
+    policies = load_policies(config)
+    assert is_watched("A/B", policies) and not is_watched(LAB_REPO, policies)
+    policy = policy_for("a/b", policies)
+    assert policy.is_blocked("secret/k.txt") and policy.is_blocked("X.MD") and not policy.is_blocked("secrets")
+    assert policy.neutralize("ACME corp") == "org corp"
+    assert policy_for(LAB_REPO, policies).blocked_paths == ()
+    config.write_text('[repos."nota-repo"]\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="owner/name"):
+        load_policies(config)
