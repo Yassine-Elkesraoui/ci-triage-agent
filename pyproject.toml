@@ -20,6 +20,9 @@ agent = ["langgraph==1.2.17"]
 # The phase C webhook service (ci_triage.service). Exact pins. httpx: FastAPI's TestClient, for its tests (google-genai
 # also needs it; 0.28.1 is the version that came with it). The service's tests need no key and no network.
 service = ["fastapi==0.168.2", "uvicorn==0.58.0", "httpx==0.28.1"]
+# The phase C MCP server (ci_triage.mcpserver), on the official Python MCP SDK. Exact pin: 2.x changed the API from
+# 1.x (FastMCP is now MCPServer; the server uses the low-level Server). Its tests need no key and no network.
+mcp = ["mcp==2.4.0"]
 # The D7 figure only (scripts/plot_d7.py); nothing in src/ or tests/ imports it.
 plot = ["matplotlib>=3.9"]
 

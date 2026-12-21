@@ -83,6 +83,28 @@ and produce a diagnosis for a failing run.
      the PR, so the comment goes on the PR. Afterwards the PR is closed unmerged and the branch deleted.
    - Every banked lab run so far was a push to main, with no PR attached.
 
+## C3 decisions (2026-12-21: C3 redefined as an MCP server)
+
+9. **C3 is an MCP server, not a separate live triage runner.**
+   - The old C3 row asked for a runner that takes a repo and a run id, runs hybrid v1 and writes one record per run.
+     The C2a service's `Triager` already does that for the webhook. That row's success check is not claimed here.
+   - C3 now exposes the triage over MCP instead: `python -m ci_triage.mcpserver`, over stdio, on the official Python
+     SDK pinned at `mcp==2.4.0`, in a new module. No frozen file changes.
+10. **The same tools and limits as agent v2, in log-only mode.**
+    - These are the six log-only tools of the same `Toolkit`, with their input schemas, the 4,000-character cap and
+      the double log-only enforcement.
+    - Agent v2's loop limits (8 turns, the repeat guard, the 16,384-token context) belong to its loop, so an MCP
+      client does not get them.
+11. **`diagnose_run(repo, run_id)` runs hybrid v1 log-only and never posts.**
+    - It returns the record's summary as JSON and the comment's Markdown, with the suggested fix hidden in both
+      (decision 7).
+    - The server holds no write token.
+12. **Two sources.**
+    - `--source live`: GitHub with the read token, for watched repositories only, with each repository's blocked
+      paths.
+    - `--source replay --case inj-0NN`: one holdout case, scoped exactly as in phase B (`ReplaySource`, log-only),
+      naming no case id. The replay source is meant for C5.
+
 ## Steps
 
 Each step has one success check. A step is done when its check passes and the result is committed.
@@ -91,7 +113,7 @@ Each step has one success check. A step is done when its check passes and the re
 |---|---|---|
 | C1 | **Live GitHub source.** A `GitHubSource` over the REST API with the read-only `GITHUB_TOKEN`, with the same interface as `ReplaySource`, so every tool reads live data. The replay's path blocks are applied (the lab's `injections/`, label and dataset files, and the D1 release files are refused). It handles pagination, timeouts, retries on 5xx, rate limits and the job-log redirect. Offline tests run on recorded responses, plus a CLI that prints the evidence bundle for a repo and run id. No model call. | For 6 lab v1.1 cases, one per category, every tool called through live and replay with the same arguments gives identical output, or a difference listed and explained as expected. CI is green with no network. |
 | C2 | **Model, hosting and mode decision** (above), then **C2a: the webhook service.** It verifies GitHub's signature, takes failed `workflow_run` events for configured repositories and triages each in the background with the live source and hybrid v1 in log-only mode. It writes one local record per run and prints, in a dry run, the comment it would post. It is tested offline, then in one local dry run. | The decisions are committed before any C2 code. The offline tests pass in CI. One correctly signed payload for a real failed lab run gives a record and a printed comment, with nothing posted. |
-| C3 | **Live triage runner.** A runner that takes a repo and run id, builds the live toolkit, runs hybrid v1 unchanged and writes one record per run: the diagnosis, `decided_by`, the rule that fired, every tool call and model call, and the environment. | On recorded responses with a scripted model, the runner's record equals what `HybridPredictor` gives on the same inputs. One live run on an existing lab failure writes a complete record. |
+| C3 | **MCP server** (redefined on 2026-12-21, see C3 decisions). `ci_triage.mcpserver` over stdio, on the official Python MCP SDK: agent v2's log-only tools with their limits, plus `diagnose_run` (hybrid v1, log-only, nothing posted), from `--source live` or `--source replay --case inj-0NN`. | Offline tests pass in CI: the tool list and schemas, blocked paths refused through MCP, the replay's scope (no tool reaches another case or any label), and `diagnose_run` with a scripted model. One manual `diagnose_run` on a live lab run through Claude Code. |
 | C4 | **Demo failures.** New failures on ci-triage-lab, each written to a plan with its intended category recorded before it runs. Commit messages and branch names are neutral (see below). | Every planned demo run failed on GitHub, and a check finds no category hint in any commit message, branch name or run title. |
 | C5 | **Watching.** A failed run on the watched repository is triaged without a manual step, in the C2 hosting. | A new failing run on ci-triage-lab gets a record from the runner with no manual step after the push. |
 | C6 | **Phase C report.** What ran live, the cost, the failures, and the live cases, labelled and reported on their own. | The report's live results are in their own section and table, each live case's label was written before its diagnosis was read, and no live figure is pooled with phase A or phase B. |
