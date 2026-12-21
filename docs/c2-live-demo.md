@@ -2,7 +2,7 @@
 
 Two demo failures on [ci-triage-lab](https://github.com/Yassine-Elkesraoui/ci-triage-lab), each on its own branch
 from the lab's `main` (`721d502`) and opened as a pull request into `main`. The service ran with `-Post`, so it
-posted its comment on each PR. Neither PR is merged, and nothing was merged into the lab's `main`.
+posted its comment on each PR. Both PRs were then closed unmerged, and nothing was merged into the lab's `main`.
 
 | | demo 1 | demo 2 |
 |---|---|---|
@@ -20,7 +20,8 @@ posted its comment on each PR. Neither PR is merged, and nothing was merged into
 | received (UTC) | 2026-12-20 23:51:46 | 2026-12-21 19:20:14 |
 
 The records are in `live-records/Yassine-Elkesraoui__ci-triage-lab/` (gitignored): `run-50693829698-attempt-1.json`,
-`run-50693829698-attempt-2.json` and `run-50878794199-attempt-1.json`.
+`run-50693829698-attempt-2.json` and `run-50878794199-attempt-1.json`. Screenshots of the posted comments:
+[demo 1](img/demo-1-comment.png), [demo 2](img/demo-2-comment.png).
 
 ## Demo 1: a requirements file that does not exist
 
@@ -160,8 +161,9 @@ before writing them.
   secret equal to `GITHUB_WEBHOOK_SECRET`, SSL verification on, events **Workflow runs** only. GitHub's ping got
   200 before each demo (redelivered after the tunnel moved). The service acts only on `workflow_run`, `completed`,
   conclusion `failure`, for a repository in `configs/live/repos.toml`.
-- **Read token** (`GITHUB_TOKEN`): a read-only token for runs, jobs, logs and files. It was replaced between demo 1's
-  attempts 1 and 2 (the 401, above). This repo does not record its exact permissions.
+- **Read token** (`GITHUB_TOKEN`): fine-grained, ci-triage-lab only, with Actions, Contents and Metadata, all
+  read-only, and nothing else. It reads runs, jobs, logs and files. It was replaced between demo 1's attempts 1 and
+  2 (the 401, above).
 - **Write token** (`GITHUB_WRITE_TOKEN`): fine-grained, ci-triage-lab only, as set out in `docs/c2a-service.md`:
   Pull requests read and write (PR comments, through the issue-comments endpoint), Contents read-only (commit
   comments, the fallback when a run has no PR), Metadata read-only (the marker check), no account permissions.
