@@ -123,6 +123,8 @@ def main(argv: list[str] | None = None) -> None:
     chk = sub.add_parser("runner-check", help="the runner and the freeze on inj-001 only (never graded)")
     chk.add_argument("--out", type=Path, default=REPO_ROOT / "results" / "c5-runner-check")
     chk.add_argument("--claude", default=shutil.which("claude") or "claude")
+    rck = sub.add_parser("recheck-calls", help="check 1 (deviation D1) again on every kept attempt")
+    rck.add_argument("--out", type=Path, default=REPO_ROOT / "results" / "c5-claude-code")
     frz = sub.add_parser("freeze", help="the manifest and the privacy scan; lists the files to force-add")
     frz.add_argument("--out", type=Path, default=REPO_ROOT / "results" / "c5-claude-code")
     args = parser.parse_args(argv)
@@ -150,6 +152,9 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps({"state": {c: {"status": r.get("status"), "attempts": [a["kind"] for a in r["attempts"]]}
                                     for c, r in state["cases"].items()},
                           "check": check, "freeze": frozen}, indent=1, ensure_ascii=False))
+        return
+    if args.command == "recheck-calls":
+        print(json.dumps(runner.recheck_tool_calls(args.out), indent=1))
         return
     if args.command == "freeze":
         try:

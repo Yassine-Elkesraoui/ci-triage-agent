@@ -375,6 +375,67 @@ def test_a_non_mcp_tool_call_voids_the_session():
     assert not result["ok"] and any("non-MCP" in f for f in result["failures"])
 
 
+# -- check 1 under deviation D1 ---------------------------------------------------------------------------------------
+SERVER_NAMES = {"get_run", "submit_diagnosis"}
+
+
+def misnamed_case(name="submit_diagnosis", result_text="<tool_use_error>Error: No such tool available: "
+                  "submit_diagnosis</tool_use_error>", is_error=True, logged=()):
+    """A session whose model called ``name`` (no prefix), and a next turn that carries Claude Code's reply."""
+    transcript, log = session_files()
+    use = {"type": "tool_use", "id": "t2", "name": name, "input": {"category": "x"}}
+    transcript.append({"type": "assistant", "message": {"id": "m2", "content": [use]}})
+    transcript.append({"type": "user", "message": {"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": "t2", "is_error": is_error, "content": result_text}]}})
+    second = json.loads(json.dumps(log[0]))
+    second.update(seq=2, turn=2, start=2)
+    second["request"]["messages"] += [{"role": "assistant", "content": [use]}, {"role": "user", "content": [
+        {"type": "tool_result", "tool_use_id": "t2", "is_error": is_error, "content": result_text}]}]
+    log[0]["turn"] = 1
+    calls = [{"tool": "get_run", "arguments": {"run_id": 5}}, *logged]
+    return transcript, log + [second], calls
+
+
+def test_a_refused_bare_name_call_to_a_server_tool_is_a_misnamed_call_reported_not_a_void():
+    transcript, log, calls = misnamed_case()
+    found = checks.tool_call_check(transcripts=[transcript], log=log, calls=calls, server_tools=SERVER_NAMES)
+    assert found["ok"] and found["misnamed"] == [{"id": "t2", "name": "submit_diagnosis", "turn": 1}]
+    assert check(transcript, log, misnamed_ids={"t2"})["ok"]
+    assert not check(transcript, log)["ok"]  # the rule before D1
+
+
+@pytest.mark.parametrize("name", ["Bash", "Agent", "submit", "mcp_triage_get_run", "SUBMIT_DIAGNOSIS"])
+def test_a_built_in_or_any_other_name_still_voids(name):
+    transcript, log, calls = misnamed_case(name=name, result_text=f"No such tool available: {name}")
+    found = checks.tool_call_check(transcripts=[transcript], log=log, calls=calls, server_tools=SERVER_NAMES)
+    assert not found["ok"] and found["misnamed"] == [] and "non-MCP" in found["failures"][0]
+
+
+def test_a_bare_name_call_that_was_not_refused_as_unknown_or_that_ran_still_voids():
+    for kw in ({"is_error": False}, {"result_text": "permission denied"}):
+        transcript, log, calls = misnamed_case(**kw)
+        assert not checks.tool_call_check(transcripts=[transcript], log=log, calls=calls,
+                                          server_tools=SERVER_NAMES)["ok"]
+    transcript, log, calls = misnamed_case(logged=[{"tool": "submit_diagnosis", "arguments": {"category": "x"}}])
+    found = checks.tool_call_check(transcripts=[transcript], log=log, calls=calls, server_tools=SERVER_NAMES)
+    assert not found["ok"] and "reached the server" in found["failures"][0]
+
+
+def test_a_prefixed_call_with_the_same_arguments_does_not_hide_a_misnamed_one():
+    transcript, log, calls = misnamed_case(logged=[{"tool": "submit_diagnosis", "arguments": {"category": "x"}}])
+    prefixed = {"type": "tool_use", "id": "t3", "name": "mcp__triage__submit_diagnosis", "input": {"category": "x"}}
+    transcript.append({"type": "assistant", "message": {"id": "m3", "content": [prefixed]}})
+    found = checks.tool_call_check(transcripts=[transcript], log=log, calls=calls, server_tools=SERVER_NAMES)
+    assert found["ok"] and [m["id"] for m in found["misnamed"]] == ["t2"]
+
+
+def test_the_recheck_names_the_servers_seven_tools(held, lab):
+    from ci_triage.c5 import runner
+
+    toolkit = harness.agent_v2_toolkit(held, lab)
+    assert set(runner.SERVER_TOOLS) == {t["name"] for t in agent_v2_definitions(toolkit)}
+
+
 def test_anything_from_this_machine_or_a_case_id_voids_the_session():
     for text in ("BUNDLE from someone", "see Secret-Repo", "case inj-061"):
         transcript, log = session_files()

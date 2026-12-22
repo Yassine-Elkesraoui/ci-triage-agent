@@ -12,6 +12,7 @@ import json
 import os
 import re
 import subprocess
+from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
@@ -181,6 +182,77 @@ def request_tool_uses(log: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return uses
 
 
+# -- check 1 (as changed by deviation D1) --------------------------------------------------------------------------
+REFUSED_UNKNOWN = "No such tool available"
+
+
+def _key(arguments: Any) -> str:
+    return json.dumps(arguments, sort_keys=True, ensure_ascii=False)
+
+
+def tool_results_with_errors(transcripts: list[list[dict[str, Any]]], log: list[dict[str, Any]]) -> dict[str, dict]:
+    """tool_use id -> {"is_error", "text"} of the result the model got, from the transcripts and the request log."""
+    out: dict[str, dict[str, Any]] = {}
+    messages = [m for entry in request_turns(log) for m in entry["request"].get("messages") or []]
+    messages += [e.get("message") or {} for t in transcripts for e in t if e.get("type") == "user"]
+    for message in messages:
+        content = message.get("content")
+        for block in content if isinstance(content, list) else []:
+            if isinstance(block, dict) and block.get("type") == "tool_result":
+                found = out.setdefault(block.get("tool_use_id"), {"is_error": False, "text": ""})
+                found["is_error"] = found["is_error"] or bool(block.get("is_error"))
+                found["text"] = found["text"] or _text_of(block.get("content"))
+    return out
+
+
+def tool_call_check(*, transcripts: list[list[dict[str, Any]]], log: list[dict[str, Any]],
+                    calls: list[dict[str, Any]], server_tools: set[str]) -> dict[str, Any]:
+    """Check 1, as changed by deviation D1, over a whole case.
+
+    Every call is one of the server's tools (``mcp__triage__<name>``), or a **misnamed call**: its name is exactly
+    the bare name of one of the server's tools, Claude Code refused it before anything ran ("No such tool
+    available"), and the server's call log shows it never reached the server. A misnamed call is reported, not a
+    void. Any other call (a built-in tool, any other name, a bare-name call that was not refused or that ran)
+    fails the check."""
+    uses: dict[str, dict[str, Any]] = {}
+    for transcript in transcripts:
+        for use in transcript_tool_uses(transcript):
+            uses.setdefault(use.get("id"), use)
+    for use in request_tool_uses(log):
+        uses.setdefault(use.get("id"), use)
+    results = tool_results_with_errors(transcripts, log)
+    prefixed = Counter((u["name"][len(TOOL_PREFIX):], _key(u.get("input"))) for u in uses.values()
+                       if str(u.get("name")).startswith(TOOL_PREFIX))
+    logged = Counter((c.get("tool"), _key(c.get("arguments"))) for c in calls)
+    first_seen: dict[str, int | None] = {}
+    for entry in request_turns(log):
+        for message in entry["request"].get("messages") or []:
+            content = message.get("content")
+            for block in content if message.get("role") == "assistant" and isinstance(content, list) else []:
+                if isinstance(block, dict) and block.get("id") not in first_seen and entry.get("turn"):
+                    first_seen[block.get("id")] = entry["turn"] - 1  # made by the previous turn's answer
+    misnamed: list[dict[str, Any]] = []
+    failures: list[str] = []
+    for use_id, use in uses.items():
+        name = str(use.get("name"))
+        if name.startswith(TOOL_PREFIX):
+            continue
+        if name not in server_tools:
+            failures.append(f"non-MCP tool call: {name!r}")
+            continue
+        result = results.get(use_id)
+        refused = result is not None and result["is_error"] and REFUSED_UNKNOWN in result["text"]
+        key = (name, _key(use.get("input")))
+        ran = logged[key] > prefixed[key]
+        if not refused:
+            failures.append(f"a call to the bare name {name!r} was not refused as an unknown tool")
+        elif ran:
+            failures.append(f"a call to the bare name {name!r} reached the server")
+        else:
+            misnamed.append({"id": use_id, "name": name, "turn": first_seen.get(use_id)})
+    return {"ok": not failures, "failures": failures, "misnamed": misnamed}
+
+
 def added_messages(request: dict[str, Any], expected_user: set[str]) -> list[str]:
     """Texts in the conversation that neither the model, the tools nor the harness wrote: messages in a role other
     than user and assistant, and user text other than the expected (the bundle, agent v2's resume messages)."""
@@ -200,9 +272,10 @@ def added_messages(request: dict[str, Any], expected_user: set[str]) -> list[str
 def check_session(*, transcript: list[dict[str, Any]], log: list[dict[str, Any]], expected_tools: list[dict[str, Any]],
                   system: str, bundle: str | None, model: str, private: dict[str, set[str]],
                   answer_only_tools: list[dict[str, Any]] | None = None,
-                  expected_user: set[str] | None = None) -> dict[str, Any]:
+                  expected_user: set[str] | None = None, misnamed_ids: set[str] | None = None) -> dict[str, Any]:
     """One session's isolation and transcript checks. ``bundle`` is the first user message (None on a resume);
-    ``expected_user`` the other user texts the harness sends (agent v2's final-turn and repair messages)."""
+    ``expected_user`` the other user texts the harness sends (agent v2's final-turn and repair messages);
+    ``misnamed_ids`` the misnamed calls ``tool_call_check`` confirmed for the case (deviation D1)."""
     failures: list[str] = []
     notes: list[str] = []
     expected_names = sorted(TOOL_PREFIX + t["name"] for t in expected_tools)
@@ -223,8 +296,9 @@ def check_session(*, transcript: list[dict[str, Any]], log: list[dict[str, Any]]
             failures.append(f"init MCP servers: {servers}")
         if init.get("model") != model:
             failures.append(f"init model {init.get('model')!r}")
-    called = [u.get("name") for u in transcript_tool_uses(transcript)] + [u.get("name") for u in request_tool_uses(log)]
-    other = sorted({n for n in called if not str(n).startswith(TOOL_PREFIX)})
+    called = transcript_tool_uses(transcript) + request_tool_uses(log)
+    other = sorted({str(u.get("name")) for u in called if not str(u.get("name")).startswith(TOOL_PREFIX)
+                    and u.get("id") not in (misnamed_ids or set())})
     if other:
         failures.append(f"non-MCP tool calls: {other}")
 

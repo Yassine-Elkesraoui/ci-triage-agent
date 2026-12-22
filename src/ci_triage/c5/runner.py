@@ -64,6 +64,13 @@ def check_attempt(run: CaseRun, result: dict[str, Any], private: dict[str, set[s
     failures: list[str] = []
     sessions = []
     versions: set[str] = set()
+    calls_path = run.out / "calls.jsonl"
+    calls = checks.read_jsonl(calls_path)
+    # 1. every call is the server's, or a misnamed call that never ran (deviation D1)
+    tool_check = checks.tool_call_check(transcripts=[checks.read_jsonl(s.transcript) for s in run.sessions],
+                                        log=log, calls=calls, server_tools={t["name"] for t in full})
+    failures += tool_check["failures"]
+    misnamed_ids = {m["id"] for m in tool_check["misnamed"]}
     for session in run.sessions:
         transcript = checks.read_jsonl(session.transcript)
         versions.update(str(e.get("claude_code_version")) for e in checks.init_events(transcript))
@@ -71,7 +78,7 @@ def check_attempt(run: CaseRun, result: dict[str, Any], private: dict[str, set[s
         found = checks.check_session(
             transcript=transcript, log=window, expected_tools=answer_only if session.prompt_kind != "bundle" else full,
             system=loaded.prompt.system, bundle=bundle if session.prompt_kind == "bundle" else None, model=MODEL,
-            private=private, expected_user=checks.resume_texts(loaded) | {bundle})
+            private=private, expected_user=checks.resume_texts(loaded) | {bundle}, misnamed_ids=misnamed_ids)
         failures += [f"{session.label}: {f}" for f in found["failures"]]
         summary = session.summary()
         sessions.append({"label": session.label, "ok": found["ok"], "failures": found["failures"],
@@ -86,8 +93,6 @@ def check_attempt(run: CaseRun, result: dict[str, Any], private: dict[str, set[s
     if not run.dev and (not banked or sha256(banked) != sent):
         failures.append("bundle check: the bundle sent differs from agent v2's banked record")
     # 3. no case id in the call log either
-    calls_path = run.out / "calls.jsonl"
-    calls = checks.read_jsonl(calls_path)
     if calls_path.exists() and checks.CASE_ID.search(calls_path.read_text(encoding="utf-8")):
         failures.append("a case id is in the call log")
     # 6. the token in no kept file
@@ -108,7 +113,9 @@ def check_attempt(run: CaseRun, result: dict[str, Any], private: dict[str, set[s
         "ok": not failures, "failures": failures, "sessions": sessions,
         "claude_code_versions": sorted(versions),
         "turns": len(turns), "refused_requests": sum(1 for e in log if e.get("refused")),
-        "calls": {"total": len(calls), "per_turn": dict(Counter(str(c["turn"]) for c in calls))},
+        "calls": {"total": len(calls) + len(misnamed_ids), "server": len(calls), "misnamed": len(misnamed_ids),
+                  "per_turn": dict(Counter(str(c["turn"]) for c in calls))},
+        "misnamed_calls": [{"name": m["name"], "turn": m["turn"]} for m in tool_check["misnamed"]],
         "tokens": dict(usage),
         "wall_time_s": round(sum(s.ended - s.started for s in run.sessions), 1),
         "parity": {k: par[k] for k in ("compared", "identical_to_server", "identical_to_model_input")},
@@ -237,7 +244,8 @@ def run_holdout(out: Path, claude: str, *, cases: list[str] | None = None, void_
                                                                  encoding="utf-8")
                 record["attempts"].append({"n": n, "kind": kind, "folder": dest.relative_to(out).as_posix(),
                                            "started": iso(started), "ended": iso(now()), "ok": check["ok"],
-                                           "failures": check["failures"]})
+                                           "failures": check["failures"],
+                                           "misnamed_calls": len(check.get("misnamed_calls", []))})
                 log(f"{case_id} attempt {n}: {kind}, checks {'pass' if check['ok'] else 'FAIL'}")
                 if kind == "graded":
                     record["status"] = "done" if check["ok"] else "void"
@@ -271,6 +279,26 @@ def run_holdout(out: Path, claude: str, *, cases: list[str] | None = None, void_
     finally:
         save_state(out, state)
     return state
+
+
+# -- check 1 again, on the saved files (deviation D1) ----------------------------------------------------------------
+SERVER_TOOLS = ("extract_failure_block", "get_file", "get_job_log", "get_jobs", "get_run", "list_runs",
+                "submit_diagnosis")
+
+
+def recheck_tool_calls(out: Path) -> dict[str, dict[str, Any]]:
+    """Check 1 under deviation D1 on every kept attempt (``cases/`` and ``attempts/``), from its saved transcripts,
+    request log and call log. Counts, names and turns only."""
+    out = Path(out).resolve()
+    found = {}
+    for folder in sorted([*out.glob("cases/*"), *out.glob("attempts/*")]):
+        transcripts = [checks.read_jsonl(p) for p in sorted(folder.glob("transcript-*.jsonl"))]
+        result = checks.tool_call_check(transcripts=transcripts, log=read_log(folder / "local" / "requests.jsonl"),
+                                        calls=checks.read_jsonl(folder / "calls.jsonl"), server_tools=set(SERVER_TOOLS))
+        found[folder.relative_to(out).as_posix()] = {
+            "ok": result["ok"], "failures": result["failures"],
+            "misnamed_calls": [{"name": m["name"], "turn": m["turn"]} for m in result["misnamed"]]}
+    return found
 
 
 # -- the freeze --------------------------------------------------------------------------------------------------------
