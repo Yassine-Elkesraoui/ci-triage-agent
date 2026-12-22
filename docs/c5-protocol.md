@@ -44,6 +44,54 @@ The dry run's capture also shows that no plugin, skill or subagent text reaches 
 - **The runner check on `inj-001` (section 4):** the runner and the freeze, run once on the development case,
   before the harness commit.
 
+## Deviations
+
+### D1 (2026-12-22): check 1, misnamed calls to the server's own tools
+
+**When.** During the holdout run, after 13 cases: `inj-061` to `inj-072` done, `inj-073` void. It was decided
+before any answer was read or graded.
+
+**What happened (`inj-073`).**
+- On search turn 3 the model called `submit_diagnosis`, the tool's bare name, not `mcp__triage__submit_diagnosis`.
+- Claude Code refused it before anything ran: "No such tool available: submit_diagnosis".
+- The model then stopped with no submission. It got agent v2's repair message, and answered with the prefixed
+  tool.
+- Check 1 voided the case, and the runner stopped, as section 6 says.
+
+**Why the rule changes.**
+- Agent v2's prompt names the tools without the prefix ("call submit_diagnosis"). Claude Code offers only the
+  prefixed names (section 2). So this is a naming artifact of the harness.
+- Check 1 exists to block capabilities outside the server. A refused call to the bare name of our own tool
+  grants none.
+
+**Check 1 before D1.** Every tool call in the transcript and the request log is one of the server's tools
+(`mcp__triage__*`). Any other tool call voids the case, even a refused one.
+
+**Check 1 after D1.** Every tool call is either one of the server's tools (`mcp__triage__*`) or a **misnamed
+call**.
+- A misnamed call meets all three of these:
+  - its name is exactly the bare name of one of the server's 7 tools;
+  - Claude Code refused it before anything ran: the result the model got is an error, "No such tool
+    available";
+  - the server's call log shows it never reached the server.
+- The check confirms all three from the transcripts, the request log and the call log
+  (`checks.tool_call_check`).
+- A misnamed call is reported per case and counted in the cost (calls, turns). It is not a void.
+- Any other call outside `mcp__triage__*` still voids the case:
+  - a built-in tool;
+  - any other name;
+  - a bare-name call that was not refused as an unknown tool;
+  - a bare-name call that ran in the server, or anything else that ran outside the server.
+
+**`inj-073`.**
+- It stays **void** in the primary test, scored as wrong, as the protocol stood when it ran.
+- A labelled **sensitivity line** grades its repaired answer (section 7). Both are reported, the primary first.
+
+**Order.**
+- The new check, with offline tests, is the D1 harness commit, recorded below.
+- The run resumes at `inj-074` with `--void-fixed` naming D1.
+- After the run, check 1 under the new rule is run again on all 30 cases. Misnamed calls are reported per case.
+
 ## 1. Question
 
 On the 30 holdout cases (lab v1.1, `inj-061` to `inj-090`), in log-only mode, how does Claude Code do when it
@@ -406,8 +454,11 @@ cause is fixed and recorded in `run-notes.md`, so the same fault does not repeat
 - The runner stops at a void.
 - It resumes only with `--void-fixed <note>`, and the note goes into `run-notes.md` (runner amendment).
 
-1. Every tool call in the transcript and the request log is one of the server's tools (`mcp__triage__*`). Any
-   other tool call voids the case, even a refused one.
+1. Every tool call is one of the server's tools (`mcp__triage__*`), or a misnamed call as deviation D1 defines
+   it: the bare name of one of the server's 7 tools, refused by Claude Code before anything ran, and absent from
+   the server's call log. Misnamed calls are reported. Any other call voids the case: a built-in tool, any other
+   name, or anything that ran outside the server. (As changed by D1; before D1, any call outside
+   `mcp__triage__*` voided the case, even a refused one.)
 2. The `init` event shows only the C3 server and its tools, and no built-in tool.
 3. Nothing from this machine reaches the model (as amended after the dry run). A case is void if any request
    holds any of these:
@@ -450,11 +501,16 @@ A non-significant result is likely, and it is not evidence of no difference.
 
 Every table names this arm **Claude Code (Opus 5.5, agent v2's prompt)**.
 
+**Sensitivity line (deviation D1).** `inj-073` is void in the primary test, scored as wrong. A labelled
+sensitivity line repeats the primary figures with its repaired answer graded in its place. It is reported after
+the primary result, and it is not a second test.
+
 **Descriptive only (no test, no significance claim):**
 - category accuracy against hybrid v1 and one-call v2, both Gemini log-only, from their banked B4 grades;
 - suspect-file accuracy (grader v2.1's localisation), for Claude Code and the three phase B predictors;
 - cost per case and in total:
-  - model turns, tool calls per case and per turn (with refusals and repeats), and wall time;
+  - model turns, tool calls per case and per turn (with refusals, repeats and misnamed calls, D1), and wall
+    time;
   - input tokens (uncached, cache writes, cache reads), output tokens, and thinking tokens
     (`output_tokens_details.thinking_tokens`; output tokens include them), per case and in total, from the
     request log;
