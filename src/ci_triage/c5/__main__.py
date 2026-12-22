@@ -1,11 +1,18 @@
 """C5 from the command line.
 
     python -m ci_triage.c5 dry-run [--out results/c5-dryrun]
+    python -m ci_triage.c5 run [--out results/c5-claude-code] [--void-fixed <note>]
+    python -m ci_triage.c5 freeze [--out results/c5-claude-code]
+    python -m ci_triage.c5 runner-check [--out results/c5-runner-check]
 
 The dry run (``docs/c5-protocol.md``, section 4) runs the v1.0 development case ``inj-001`` only: the protocol's
 session, then a mechanics session with one search turn, which tests the turn limit and the answer-turn resume. It
-prints a summary, the isolation checks, the tool parity and the token count. No holdout case runs in this build:
-holdout runs are refused.
+prints a summary, the isolation checks, the tool parity and the token count.
+
+``run`` runs the 30 holdout cases (``runner.py``), only when ``HOLDOUT_ENABLED`` is True. ``freeze`` writes the
+manifest and runs the privacy scan, and lists the files to force-add. Neither prints a diagnosis.
+``runner-check`` runs the runner and the freeze on ``inj-001`` only (a development case, never graded), to try
+them on real files; it commits nothing.
 """
 
 from __future__ import annotations
@@ -20,22 +27,17 @@ from typing import Any
 
 from ci_triage.agent.config import load_agent_config
 from ci_triage.agent.loop import call_key, repeat_prefix
-from ci_triage.c5 import checks
-from ci_triage.c5.harness import (MODEL, RUN_ROOT, CaseRun, agent_v2_bundle, banked_bundle, load_case, read_token,
-                                  run_case)
+from ci_triage.c5 import checks, runner
+from ci_triage.c5.checks import resume_texts
+from ci_triage.c5.harness import (MODEL, RUN_ROOT, CaseRun, RunStopped, agent_v2_bundle, banked_bundle, load_case,
+                                  read_token, run_case)
 from ci_triage.c5.proxy import read_log, usage_and_model
 from ci_triage.labpaths import REPO_ROOT
 from ci_triage.mcpserver.c5 import AGENT_V2, agent_v2_definitions
 from ci_triage.tools import render
 
 DEV_CASE = "inj-001"
-
-
-def resume_texts(loaded) -> set[str]:  # noqa: ANN001
-    """The user turns the harness itself sends on a resume: agent v2's final-turn and repair messages."""
-    from ci_triage.agent.loop_v2 import NO_SUBMISSION
-
-    return {loaded.prompt.final_turn or "", loaded.prompt.repair_message(NO_SUBMISSION)}
+HOLDOUT_ENABLED = False  # the enabling commit changes only this line (docs/c5-protocol.md, "Harness")
 
 
 def analyse(run: CaseRun, result: dict[str, Any], private: dict[str, set[str]], token: str) -> dict[str, Any]:
@@ -114,12 +116,47 @@ def main(argv: list[str] | None = None) -> None:
     dry = sub.add_parser("dry-run", help="the dry run on inj-001 (a v1.0 development case)")
     dry.add_argument("--out", type=Path, default=REPO_ROOT / "results" / "c5-dryrun")
     dry.add_argument("--claude", default=shutil.which("claude") or "claude")
-    sub.add_parser("run", help="the 30 holdout cases (refused in this build)")
+    hold = sub.add_parser("run", help="the 30 holdout cases (only when HOLDOUT_ENABLED)")
+    hold.add_argument("--out", type=Path, default=REPO_ROOT / "results" / "c5-claude-code")
+    hold.add_argument("--claude", default=shutil.which("claude") or "claude")
+    hold.add_argument("--void-fixed", help="after a void: what was fixed (recorded in run-notes.md)")
+    chk = sub.add_parser("runner-check", help="the runner and the freeze on inj-001 only (never graded)")
+    chk.add_argument("--out", type=Path, default=REPO_ROOT / "results" / "c5-runner-check")
+    chk.add_argument("--claude", default=shutil.which("claude") or "claude")
+    frz = sub.add_parser("freeze", help="the manifest and the privacy scan; lists the files to force-add")
+    frz.add_argument("--out", type=Path, default=REPO_ROOT / "results" / "c5-claude-code")
     args = parser.parse_args(argv)
-    if args.command == "run":
-        raise SystemExit("holdout runs are not enabled in this build: the dry run comes first (docs/c5-protocol.md)")
     if not str(RUN_ROOT).startswith("C:"):
         raise SystemExit("the run root must be C:\\c5")
+    if args.command == "run":
+        if not HOLDOUT_ENABLED:
+            raise SystemExit("holdout runs are not enabled in this build (docs/c5-protocol.md, \"Harness\")")
+        try:
+            state = runner.run_holdout(args.out, args.claude, void_fixed=args.void_fixed)
+        except RunStopped as stop:
+            raise SystemExit(f"run stopped: {stop}") from None
+        print(json.dumps({c: {"status": r.get("status"), "attempts": [a["kind"] for a in r["attempts"]]}
+                          for c, r in state["cases"].items()}, indent=1))
+        return
+    if args.command == "runner-check":
+        if args.out.exists():
+            raise SystemExit(f"{args.out} exists; give a new --out")
+        try:
+            state = runner.run_holdout(args.out, args.claude, cases=[DEV_CASE], dev=True)
+            frozen = runner.freeze(args.out, cases=[DEV_CASE])
+        except RunStopped as stop:
+            raise SystemExit(f"runner check stopped: {stop}") from None
+        check = json.loads((args.out.resolve() / "checks" / DEV_CASE).with_suffix(".json").read_text(encoding="utf-8"))
+        print(json.dumps({"state": {c: {"status": r.get("status"), "attempts": [a["kind"] for a in r["attempts"]]}
+                                    for c, r in state["cases"].items()},
+                          "check": check, "freeze": frozen}, indent=1, ensure_ascii=False))
+        return
+    if args.command == "freeze":
+        try:
+            print(json.dumps(runner.freeze(args.out), indent=1))
+        except RunStopped as stop:
+            raise SystemExit(f"freeze stopped: {stop}") from None
+        return
     report = dry_run(args.out, args.claude)
     print(json.dumps(report, indent=1, ensure_ascii=False))
 

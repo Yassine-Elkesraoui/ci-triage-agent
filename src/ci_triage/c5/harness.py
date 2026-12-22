@@ -23,6 +23,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import secrets
 import shutil
 import subprocess
@@ -36,7 +37,7 @@ from typing import Any
 
 from ci_triage.agent.config import LoadedAgentConfig, load_agent_config
 from ci_triage.agent.loop_v2 import NO_SUBMISSION
-from ci_triage.c5.proxy import RecordingProxy
+from ci_triage.c5.proxy import RecordingProxy, read_log
 from ci_triage.mcpserver.c5 import (AGENT_V2, CASE_FILE, TURN_FILE, agent_v2_definitions, mark_invalid_output,
                                     mark_repair_used, read_state)
 from ci_triage.predictors.base import CaseView
@@ -61,6 +62,11 @@ ISOLATION_ENV = {
     "DISABLE_AUTOUPDATER": "1",
 }
 SESSION_TIMEOUT_S = 1800
+
+
+class RunStopped(Exception):
+    """A fault that stops the whole run (no session of the case has started, or the protocol says the remaining
+    cases wait)."""
 
 
 # -- the token -----------------------------------------------------------------------------------------------------
@@ -93,6 +99,10 @@ def load_case(case_id: str, dev: bool) -> tuple[Case, Any]:
 def agent_v2_toolkit(case: Case, lab: Any) -> Toolkit:
     """A toolkit of the case's scope, as phase B's runners made it."""
     return make_toolkit(ReplaySource(case, lab), case.eval_commit, Mode.LOG_ONLY)
+
+
+def sha256(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def banked_bundle(case_id: str) -> str | None:
@@ -244,6 +254,8 @@ class CaseRun:
     use_proxy: bool = True
     run_root: Path = RUN_ROOT
     sessions: list[Session] = field(default_factory=list)
+    session_limit: int | None = None  # the current session's last allowed turn (set by run_session)
+    failure: dict[str, Any] | None = None  # set when a session ended on a plan limit or another API error
 
 
 def run_session(run: CaseRun, folders: Folders, proxy: RecordingProxy | None, token: str, *, system: str,
@@ -267,6 +279,7 @@ def run_session(run: CaseRun, folders: Folders, proxy: RecordingProxy | None, to
                                                                                         "timeout")))
     watchdog.start()
     assert proc.stdin is not None and proc.stdout is not None
+    run.session_limit = session.first_turn - 1 + max_turns  # the request log lets no later turn through
     proc.stdin.write(prompt.encode("utf-8"))
     proc.stdin.close()
     seen_messages: set[str] = set()
@@ -284,6 +297,8 @@ def run_session(run: CaseRun, folders: Folders, proxy: RecordingProxy | None, to
             if event.get("type") == "result":
                 session.result = {k: event.get(k) for k in ("subtype", "num_turns", "total_cost_usd", "is_error",
                                                             "duration_ms", "duration_api_ms", "usage")}
+                if event.get("is_error") and event.get("subtype") != "error_max_turns":
+                    session.result["error_text"] = str(event.get("result"))[:1000]  # an error message, not an answer
             if proxy is None and event.get("type") == "assistant":  # the turn file without the request log
                 message_id = (event.get("message") or {}).get("id")
                 if message_id and message_id not in seen_messages:
@@ -309,6 +324,60 @@ def run_session(run: CaseRun, folders: Folders, proxy: RecordingProxy | None, to
 
 
 # -- one case ------------------------------------------------------------------------------------------------------
+def check_bundle_against_banked(case_id: str, bundle: str) -> None:
+    """The pre-session bundle check (bundle-check amendment): a holdout case's bundle must have the SHA-256 of agent
+    v2's banked ``user_message``. A missing record, a record with no text, or a different hash stops the whole
+    run before any model request."""
+    banked = banked_bundle(case_id)
+    if not banked:
+        raise RunStopped(f"bundle check: agent v2's banked record for {case_id} is missing or holds no bundle text")
+    if sha256(banked) != sha256(bundle):
+        raise RunStopped(f"bundle check: {case_id}'s bundle SHA-256 {sha256(bundle)[:12]} differs from agent v2's "
+                         f"banked {sha256(banked)[:12]}")
+
+
+def make_gate(run: CaseRun, state_dir: Path):  # noqa: ANN201
+    """The request log asks this before sending each new turn upstream."""
+    def gate(turn: int) -> bool:
+        state = read_state(state_dir)
+        allowed = True
+        if state["outcome"] is not None:
+            allowed = False
+        elif state.get("repair_pending") and state.get("repair_due_turn") and turn > state["repair_due_turn"]:
+            mark_invalid_output(state_dir, f"turn {turn} came after the repair turn {state['repair_due_turn']}")
+            allowed = False
+        elif run.gate_limit is not None and turn > (run.session_limit if run.session_limit is not None
+                                                    else run.gate_limit):
+            allowed = False
+        if not allowed and getattr(run, "_current_pid", None):
+            threading.Timer(0.5, kill_tree, args=(run._current_pid,)).start()  # type: ignore[attr-defined]
+        return allowed
+    return gate
+
+
+LIMIT_TEXT = re.compile(r"limit", re.IGNORECASE)
+
+
+def session_failure(session: Session, log_path: Path | None) -> dict[str, Any] | None:
+    """Did the session end on a plan limit or another API error (after Claude Code's own retries)? None if it ended
+    normally: the harness ended it, it hit the turn limit, or it stopped with no error."""
+    if session.ended_by_harness == "timeout":
+        return {"kind": "api_error", "detail": "the session timed out", "statuses": []}
+    if session.ended_by_harness:
+        return None
+    result = session.result
+    if result is not None and (not result.get("is_error") or result.get("subtype") == "error_max_turns"):
+        return None
+    window = [e for e in (read_log(log_path) if log_path is not None else [])
+              if e.get("start", 0) >= session.started - 1 and not e.get("refused")]
+    statuses = [e.get("status") for e in window]
+    bodies = " ".join(str(e.get("response") or "")[:300] for e in window if (e.get("status") or 0) >= 400)
+    text = (result or {}).get("error_text") or ("no result event" if result is None else "")
+    limit = 429 in statuses or bool(LIMIT_TEXT.search(text))
+    return {"kind": "limit" if limit else "api_error", "detail": f"{text} {bodies}".strip()[:1500],
+            "statuses": statuses}
+
+
 def run_case(run: CaseRun, *, harness_log: Path, local_root: Path) -> dict[str, Any]:
     token = read_token()
     if not token:
@@ -316,6 +385,8 @@ def run_case(run: CaseRun, *, harness_log: Path, local_root: Path) -> dict[str, 
     loaded = load_agent_config(AGENT_V2)
     case, lab = load_case(run.case_id, run.dev)
     bundle, _ = agent_v2_bundle(case, lab, loaded)
+    if not run.dev:  # before any folder, request log or session
+        check_bundle_against_banked(run.case_id, bundle)
     run.out.mkdir(parents=True, exist_ok=False)
     (run.out / "local").mkdir()
     folders = make_folders(run.case_id, local_root, run_root=run.run_root)
@@ -328,24 +399,12 @@ def run_case(run: CaseRun, *, harness_log: Path, local_root: Path) -> dict[str, 
                             "private_folder": folders.private.name, "out": run.out.name}) + "\n")
 
     state_dir = folders.private
-
-    def gate(turn: int) -> bool:
-        state = read_state(state_dir)
-        allowed = True
-        if state["outcome"] is not None:
-            allowed = False
-        elif state.get("repair_pending") and state.get("repair_due_turn") and turn > state["repair_due_turn"]:
-            mark_invalid_output(state_dir, f"turn {turn} came after the repair turn {state['repair_due_turn']}")
-            allowed = False
-        elif run.gate_limit is not None and turn > run.gate_limit:
-            allowed = False
-        if not allowed and getattr(run, "_current_pid", None):
-            threading.Timer(0.5, kill_tree, args=(run._current_pid,)).start()  # type: ignore[attr-defined]
-        return allowed
+    gate = make_gate(run, state_dir)
+    log_path = run.out / "local" / "requests.jsonl" if run.use_proxy else None
 
     proxy = None
     if run.use_proxy:
-        proxy = RecordingProxy(run.out / "local" / "requests.jsonl", state_dir / TURN_FILE, gate=gate,
+        proxy = RecordingProxy(log_path, state_dir / TURN_FILE, gate=gate,
                                refuse_other_messages=True)
         proxy.start()
     session_id = str(uuid.uuid4())
@@ -361,6 +420,14 @@ def run_case(run: CaseRun, *, harness_log: Path, local_root: Path) -> dict[str, 
             if state["outcome"] is not None:
                 break
             last = run.sessions[-1]
+            if proxy is not None and any(t >= last.first_turn for t in proxy.refused):
+                mark_invalid_output(state_dir, "the request log refused a turn past the session's turn limit")
+                break
+            failure = session_failure(last, log_path)
+            if failure is not None:  # a plan limit or an API error: this attempt is cut off, and not graded
+                run.failure = failure
+                mark_invalid_output(state_dir, f"cut off: {failure['kind']}")
+                break
             if last.prompt_kind == "repair":  # the repair was the case's last chance
                 mark_invalid_output(state_dir, "no valid answer after the repair")
                 break
@@ -414,6 +481,7 @@ def finish_case(run: CaseRun, folders: Folders, bundle: str, search: Session) ->
     for path in folders.run.glob("mcp-*.json"):
         shutil.copy2(path, run.out / "local" / path.name)
     meta = {"case_dev": run.dev, "sessions": [s.summary() for s in run.sessions],
+            "failure_kind": run.failure["kind"] if run.failure else None,
             "bundle_sha256": hashlib.sha256(bundle.encode("utf-8")).hexdigest(),
             "bundle_chars": len(bundle), "model": MODEL, "effort": EFFORT,
             "run_folder_files": sorted(str(p.relative_to(folders.run)) for p in folders.run.rglob("*") if p.is_file())}

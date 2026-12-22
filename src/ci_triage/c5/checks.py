@@ -100,6 +100,13 @@ def files_under(*roots: Path) -> list[Path]:
     return sorted(out)
 
 
+def resume_texts(loaded) -> set[str]:  # noqa: ANN001
+    """The user turns the harness itself sends on a resume: agent v2's final-turn and repair messages."""
+    from ci_triage.agent.loop_v2 import NO_SUBMISSION
+
+    return {loaded.prompt.final_turn or "", loaded.prompt.repair_message(NO_SUBMISSION)}
+
+
 # -- the transcript and the request log ----------------------------------------------------------------------------
 def read_jsonl(path: Path) -> list[dict[str, Any]]:
     if not Path(path).exists():

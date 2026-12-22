@@ -501,8 +501,257 @@ def test_the_turn_limit_leads_to_one_answer_turn(tmp_path, monkeypatch):
     assert run.sessions[1].max_turns == 2  # the answer turn, and its repair if needed
 
 
-def test_holdout_runs_are_refused_in_this_build():
-    from ci_triage.c5.__main__ import main
+# -- the pre-session bundle check (bundle-check amendment) -----------------------------------------------------------
+def holdout_run(tmp_path):
+    return harness.CaseRun(CASE_ID, dev=False, out=tmp_path / "out", use_proxy=False, run_root=tmp_path / "c5")
 
+
+def the_bundle(lab):
+    case = next(c for c in load_cases(lab, added_in="1.1") if c.case_id == CASE_ID)
+    return harness.agent_v2_bundle(case, lab, LOADED)[0]
+
+
+def test_a_holdout_bundle_that_matches_agent_v2s_record_starts_the_session(tmp_path, monkeypatch, lab):
+    bundle = the_bundle(lab)
+    started = fake_sessions(monkeypatch, [("connected", "error_max_turns"), ("connected", "error_max_turns")])
+    monkeypatch.setattr(harness, "banked_bundle", lambda case_id: bundle if case_id == CASE_ID else None)
+    harness.run_case(holdout_run(tmp_path), harness_log=tmp_path / "harness.log", local_root=tmp_path / "private")
+    assert started == ["bundle", "final_turn"]
+
+
+@pytest.mark.parametrize("banked", [None, "", "a different bundle"])
+def test_a_missing_record_or_a_different_bundle_stops_the_run_before_any_session(tmp_path, monkeypatch, banked):
+    started = fake_sessions(monkeypatch, [("connected", "success")])
+    monkeypatch.setattr(harness, "banked_bundle", lambda case_id: banked)
+    run = holdout_run(tmp_path)
+    with pytest.raises(harness.RunStopped, match="bundle check"):
+        harness.run_case(run, harness_log=tmp_path / "harness.log", local_root=tmp_path / "private")
+    assert started == [] and not run.out.exists() and not (tmp_path / "c5").exists()
+
+
+def test_the_banked_records_hold_every_holdout_bundle():
+    from ci_triage.c5.runner import HOLDOUT
+
+    assert all(harness.banked_bundle(case_id) for case_id in HOLDOUT)
+
+
+# -- the turn limit and failures -------------------------------------------------------------------------------------
+def test_the_gate_lets_the_answer_turn_through_but_no_turn_past_the_sessions_limit(tmp_path):
+    run = harness.CaseRun("inj-001", dev=True, out=tmp_path / "out", gate_limit=7)
+    gate = harness.make_gate(run, tmp_path)
+    assert gate(7) and not gate(8)  # no session yet: the search limit
+    run.session_limit = 7
+    assert not gate(8)
+    run.session_limit = 9  # the answer turn and its repair, after 7 search turns
+    assert gate(8) and gate(9) and not gate(10)
+
+
+def session_with(result=None, ended_by=None):
+    session = harness.Session("1-search", "bundle", 7, Path("t.jsonl"))
+    session.started, session.result, session.ended_by_harness = 100.0, result, ended_by
+    return session
+
+
+def test_a_session_that_ends_normally_is_no_failure():
+    assert harness.session_failure(session_with({"subtype": "error_max_turns", "is_error": True}), None) is None
+    assert harness.session_failure(session_with({"subtype": "success", "is_error": False}), None) is None
+    assert harness.session_failure(session_with(None, ended_by="answered"), None) is None
+
+
+def test_a_plan_limit_and_other_api_errors_are_told_apart(tmp_path):
+    limit = harness.session_failure(session_with({"subtype": "success", "is_error": True,
+                                                  "error_text": "Claude AI usage limit reached|1900000000"}), None)
+    assert limit["kind"] == "limit"
+    log = tmp_path / "requests.jsonl"
+    log.write_text(json.dumps({"seq": 1, "start": 101.0, "status": 429, "response": "rate_limit_error"}) + "\n")
+    assert harness.session_failure(session_with({"subtype": "success", "is_error": True, "error_text": "API Error"}),
+                                   log)["kind"] == "limit"
+    log.write_text(json.dumps({"seq": 1, "start": 101.0, "status": 529, "response": "overloaded"}) + "\n")
+    assert harness.session_failure(session_with({"subtype": "success", "is_error": True, "error_text": "API Error"}),
+                                   log)["kind"] == "api_error"
+    assert harness.session_failure(session_with(None), None)["kind"] == "api_error"
+    assert harness.session_failure(session_with(None, ended_by="timeout"), None)["kind"] == "api_error"
+
+
+def test_a_cut_off_session_ends_the_attempt_with_no_resume(tmp_path, monkeypatch):
+    started = fake_sessions(monkeypatch, [("connected", "success")])
+    original = harness.run_session
+
+    def cut_off(*a, **kw):
+        session = original(*a, **kw)
+        session.result = {"subtype": "success", "is_error": True, "error_text": "usage limit reached"}
+        return session
+
+    monkeypatch.setattr(harness, "run_session", cut_off)
+    run = harness.CaseRun("inj-001", dev=True, out=tmp_path / "out", use_proxy=False, run_root=tmp_path / "c5")
+    result = harness.run_case(run, harness_log=tmp_path / "harness.log", local_root=tmp_path / "private")
+    assert started == ["bundle"] and run.failure["kind"] == "limit" and result["meta"]["failure_kind"] == "limit"
+
+
+def test_the_pause_follows_the_reset_time_in_the_error():
+    from ci_triage.c5 import runner
+
+    assert runner.pause_seconds("limit reached|1798003600", 1798000000.0)[0] == 3600 + runner.RESET_MARGIN_S
+    wait, why = runner.pause_seconds("You've hit your limit", 1798000000.0)
+    assert wait == runner.DEFAULT_PAUSE_S and "default" in why
+    wait, _ = runner.pause_seconds("limit · resets 3pm", 1798000000.0)
+    assert 0 < wait <= 24 * 3600 + runner.RESET_MARGIN_S
+
+
+# -- the runner ------------------------------------------------------------------------------------------------------
+def fake_attempts(monkeypatch, plan):
+    """Stand in for run_case and the checks: plan[case] is a list of (failure kind or None, checks ok)."""
+    from ci_triage.c5 import runner
+
+    seen = []
+
+    def run_case(run, *, harness_log, local_root):
+        kind, ok = plan[run.case_id][sum(1 for c in seen if c[0] == run.case_id)]
+        seen.append((run.case_id, kind))
+        run.out.mkdir(parents=True)
+        (run.out / "answer.json").write_text("{}")
+        (run.out / "calls.jsonl").write_text("")
+        (run.out / "transcript-1-search.jsonl").write_text("{}\n")
+        (run.out / "local").mkdir()
+        (run.out / "local" / "requests.jsonl").write_text("")
+        run.failure = {"kind": kind, "detail": "usage limit reached|1798003600"} if kind else None
+        run._ok = ok
+        return {}
+
+    monkeypatch.setattr(runner, "run_case", run_case)
+    monkeypatch.setattr(runner, "check_attempt", lambda run, result, private, token: {
+        "ok": run._ok, "failures": [] if run._ok else ["1-search: init MCP servers: []"]})
+    monkeypatch.setattr(runner, "read_token", lambda: "not-a-token")
+    monkeypatch.setattr(runner.checks, "private_strings", lambda: PRIVATE)
+    monkeypatch.setattr(runner, "harness_commit", lambda: "abc")
+    return seen
+
+
+def run_two(tmp_path, **kw):
+    from ci_triage.c5 import runner
+
+    sleeps = []
+    state = runner.run_holdout(tmp_path / "c5out", "claude", cases=["inj-061", "inj-062"], sleep=sleeps.append,
+                               now=lambda: 1798000000.0, log=lambda m: None, **kw)
+    return state, sleeps
+
+
+def test_a_cut_off_case_pauses_and_runs_again_in_a_new_session_and_the_cut_off_attempt_is_kept(tmp_path, monkeypatch):
+    seen = fake_attempts(monkeypatch, {"inj-061": [("limit", True), (None, True)], "inj-062": [(None, True)]})
+    state, sleeps = run_two(tmp_path)
+    out = tmp_path / "c5out"
+    assert seen == [("inj-061", "limit"), ("inj-061", None), ("inj-062", None)]
+    assert sleeps == [3600 + 120] and len(state["pauses"]) == 1
+    assert state["cases"]["inj-061"]["status"] == "done"
+    assert [a["kind"] for a in state["cases"]["inj-061"]["attempts"]] == ["limit", "graded"]
+    assert (out / "attempts" / "inj-061-1-limit" / "answer.json").exists() and (out / "cases" / "inj-061").exists()
+    assert "paused" in (out / "run-notes.md").read_text()
+
+
+def test_an_api_error_is_rerun_at_most_twice(tmp_path, monkeypatch):
+    seen = fake_attempts(monkeypatch, {"inj-061": [("api_error", True)] * 3, "inj-062": [(None, True)]})
+    state, _ = run_two(tmp_path)
+    assert [k for c, k in seen if c == "inj-061"] == ["api_error"] * 3
+    assert state["cases"]["inj-061"]["status"] == "api_error" and state["cases"]["inj-062"]["status"] == "done"
+    assert not (tmp_path / "c5out" / "cases" / "inj-061").exists()
+
+
+def test_a_void_case_stops_the_run_is_not_rerun_and_the_rest_wait_for_a_recorded_fix(tmp_path, monkeypatch):
+    from ci_triage.c5 import runner
+
+    seen = fake_attempts(monkeypatch, {"inj-061": [(None, False)], "inj-062": [(None, True)]})
+    with pytest.raises(runner.RunStopped, match="void"):
+        run_two(tmp_path)
+    assert seen == [("inj-061", None)]
+    with pytest.raises(runner.RunStopped, match="--void-fixed"):
+        run_two(tmp_path)
+    state, _ = run_two(tmp_path, void_fixed="the cause, fixed")
+    assert seen == [("inj-061", None), ("inj-062", None)]
+    assert state["cases"]["inj-061"]["status"] == "void" and state["cases"]["inj-061"]["void_reasons"]
+    assert "the cause, fixed" in (tmp_path / "c5out" / "run-notes.md").read_text()
+
+
+def test_a_finished_case_is_not_run_again_on_resume(tmp_path, monkeypatch):
+    seen = fake_attempts(monkeypatch, {"inj-061": [(None, True)], "inj-062": [(None, True)]})
+    run_two(tmp_path)
+    run_two(tmp_path)
+    assert seen == [("inj-061", None), ("inj-062", None)]
+
+
+def test_the_pre_session_bundle_check_stops_the_runner(tmp_path, monkeypatch):
+    from ci_triage.c5 import runner
+
+    fake_attempts(monkeypatch, {})
+    monkeypatch.setattr(runner, "run_case", lambda run, **kw: (_ for _ in ()).throw(
+        runner.RunStopped("bundle check: differs")))
+    with pytest.raises(runner.RunStopped, match="bundle check"):
+        run_two(tmp_path)
+    state = json.loads((tmp_path / "c5out" / "run-state.json").read_text())
+    assert state["cases"]["inj-061"]["attempts"] == [] and "bundle check" in state["runs"][-1]["stopped"]
+
+
+# -- the freeze ------------------------------------------------------------------------------------------------------
+def frozen_folder(tmp_path, monkeypatch, transcript_text="{}\n"):
+    seen = fake_attempts(monkeypatch, {"inj-061": [("limit", True), (None, True)], "inj-062": [(None, True)]})
+    run_two(tmp_path)
+    (tmp_path / "c5out" / "cases" / "inj-062" / "transcript-1-search.jsonl").write_text(transcript_text)
+    return tmp_path / "c5out", seen
+
+
+def test_the_freeze_lists_every_file_and_commits_only_transcripts_call_logs_answers_and_the_manifest(tmp_path,
+                                                                                                    monkeypatch):
+    from ci_triage.c5 import runner
+
+    out, _ = frozen_folder(tmp_path, monkeypatch)
+    found = runner.freeze(out, cases=["inj-061", "inj-062"], token="not-a-token", private=PRIVATE)
+    names = sorted(Path(f).relative_to(out).as_posix() if Path(f).is_absolute() else f for f in found["files"])
+    assert all(runner.COMMITTED.match(n) or n == "MANIFEST.sha256" for n in names) and len(names) == 3 * 3 + 1
+    manifest = (out / "MANIFEST.sha256").read_text().splitlines()
+    listed = {line.split("  ", 1)[1] for line in manifest}
+    assert "run-state.json" in listed and "cases/inj-061/local/requests.jsonl" in listed
+    assert found["scan"] == {"files_scanned": 10, "token_occurrences": 0, "private_hits": {}}
+
+
+@pytest.mark.parametrize("leak", ["not-a-token", "Someone", "secret-repo"])
+def test_a_privacy_hit_stops_the_freeze_and_writes_no_manifest(tmp_path, monkeypatch, leak):
+    from ci_triage.c5 import runner
+
+    out, _ = frozen_folder(tmp_path, monkeypatch, transcript_text=json.dumps({"x": leak}) + "\n")
+    with pytest.raises(runner.RunStopped, match="privacy scan"):
+        runner.freeze(out, cases=["inj-061", "inj-062"], token="not-a-token", private=PRIVATE)
+    assert not (out / "MANIFEST.sha256").exists()
+
+
+def test_the_freeze_waits_for_every_case(tmp_path, monkeypatch):
+    from ci_triage.c5 import runner
+
+    out, _ = frozen_folder(tmp_path, monkeypatch)
+    with pytest.raises(runner.RunStopped, match="not finished"):
+        runner.freeze(out, cases=["inj-061", "inj-062", "inj-063"], token="t", private=PRIVATE)
+
+
+# -- the switch ------------------------------------------------------------------------------------------------------
+def test_holdout_runs_are_refused_unless_enabled(monkeypatch):
+    from ci_triage.c5 import __main__ as entry
+
+    monkeypatch.setattr(entry, "HOLDOUT_ENABLED", False)
+    called = []
+    monkeypatch.setattr(entry.runner, "run_holdout", lambda *a, **kw: called.append(a) or {"cases": {}})
     with pytest.raises(SystemExit, match="not enabled"):
-        main(["run"])
+        entry.main(["run"])
+    monkeypatch.setattr(entry, "HOLDOUT_ENABLED", True)
+    entry.main(["run"])
+    assert len(called) == 1
+
+
+def test_the_runner_check_runs_the_development_case_only_and_needs_no_switch(monkeypatch, tmp_path):
+    from ci_triage.c5 import __main__ as entry
+
+    monkeypatch.setattr(entry, "HOLDOUT_ENABLED", False)
+    calls = []
+    monkeypatch.setattr(entry.runner, "run_holdout", lambda out, claude, **kw: calls.append(kw) or {"cases": {}})
+    monkeypatch.setattr(entry.runner, "freeze", lambda out, **kw: calls.append(kw) or {})
+    out = tmp_path / "check"
+    with pytest.raises(FileNotFoundError):  # the fakes write no checks file
+        entry.main(["runner-check", "--out", str(out)])
+    assert calls == [{"cases": ["inj-001"], "dev": True}, {"cases": ["inj-001"]}]
