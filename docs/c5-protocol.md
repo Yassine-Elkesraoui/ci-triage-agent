@@ -87,8 +87,12 @@ call**.
 - It stays **void** in the primary test, scored as wrong, as the protocol stood when it ran.
 - A labelled **sensitivity line** grades its repaired answer (section 7). Both are reported, the primary first.
 
+**D1 harness commit: `baafad8c8546edbf5bc9bbbdecee79e2d080fd64`** (`baafad8`, 2026-12-22). CI was green on it: run 51141251904, 5,374 passed
+and 50 skipped, offline. It changes only check 1 (`checks.tool_call_check`, and its use in `check_session` and
+the runner), adds `recheck-calls`, and adds tests. `inj-074` to `inj-090` run from this commit.
+
 **Order.**
-- The new check, with offline tests, is the D1 harness commit, recorded below.
+- The new check, with offline tests, is the D1 harness commit above.
 - The run resumes at `inj-074` with `--void-fixed` naming D1.
 - After the run, check 1 under the new rule is run again on all 30 cases. Misnamed calls are reported per case.
 
