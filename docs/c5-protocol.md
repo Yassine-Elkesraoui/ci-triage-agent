@@ -499,13 +499,20 @@ revises one.
 
 ## Harness
 
-**Harness commit: `855111aecb47085cf6ec23c1b3051fa292cc8601`** (`855111a`, 2026-12-22). CI was green on it: run 51128116277, 5,344 passed and
+**Harness commit: `93568bfc2994ddbae37dec39c4e9a10c2504d570`** (`93568bf`, 2026-12-22). CI was green on it: run 51134687166, 5,365 passed and
 50 skipped, offline.
-- It holds the server's C5 options, the request log, the harness, the checks with the fixed templates, and the
-  dry run.
-- In this commit the holdout runner is refused (`python -m ci_triage.c5 run`). The commit that enables it
-  changes only that, and its id is recorded here before the first holdout case.
+- It holds:
+  - the server's C5 options, the request log and the harness;
+  - the checks with the fixed templates, and the pre-session bundle check;
+  - the per-session turn limit;
+  - the holdout runner and the freeze (`ci_triage/c5/runner.py`), the dry run and the runner check.
+- In this commit the holdout runner is refused: `python -m ci_triage.c5 run` exits while `HOLDOUT_ENABLED` is
+  False. The commit that enables it changes only that line, and its id is recorded here before the first
+  holdout case.
 - Any other change to the harness after that is a deviation (see the top of this protocol).
+
+**Replaced before any holdout case:** `855111a` (CI run 51128116277, green). It had no runner and no pre-session
+bundle check, and its turn limit would have refused the answer turn (bundle-check and runner amendment).
 
 **Replaced before any holdout case:** `fb4451c` (CI run 51126371438, green).
 - Its second dry run, given a relative output folder, passed the MCP server a relative `--state` folder. The
