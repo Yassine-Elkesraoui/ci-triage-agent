@@ -5,6 +5,24 @@ Written on 2026-12-22 and committed before any C5 code runs on a holdout case. T
 **deviation**. A deviation is dated, committed and reported with the results it affects, as phase B's were
 (`docs/preregistration/phase-b-deviations.md`).
 
+**Review amendments (2026-12-22, before any C5 code ran on any case).** The first version is `9f65608`. The
+review settled the four open points and added a to g. Each section below now reads as amended:
+- the answer tool (section 2);
+- the sign-in (section 3);
+- the dry run on `inj-001`, with tool parity, the bundle check and the token count (section 4);
+- what the freeze commits (section 5);
+- calls per turn (a, section 2);
+- no case id in anything the session can see (b, section 3);
+- the request log's limits (e, section 3);
+- the power at α = 0.05 given agent v2's 23/30 (f, section 7);
+- the wording of the limits, and the arm's name (g, sections 7 and 8).
+
+The amendments also correct the tool schemas. The C3 server serves each tool's raw input schema, with titles,
+defaults and `anyOf`. Agent v2 was offered the flattened schema of `tool_specs(toolkit)`. With `--submit`, the
+server now serves the latter (section 2).
+
+The arm is named **Claude Code (Opus 5.5, agent v2's prompt)** in every table.
+
 ## 1. Question
 
 On the 30 holdout cases (lab v1.1, `inj-061` to `inj-090`), in log-only mode, how does Claude Code do when it
@@ -23,16 +41,31 @@ The same as agent v2 in log-only mode, through the C3 MCP server:
   Claude Code's own system prompt.
 - **Starting evidence:** the first user turn is exactly agent v2's bundle for the case in log-only mode. It is
   built by the same code and configuration (`gather_bundle`, `configs/one_call_v2.toml`), on the case's replay.
-  It is passed on stdin. Its sha256 is recorded, and its length plus the system prompt's length must equal
-  `prompt_chars` in agent v2's banked record for the case.
-- **Tools:** the C3 MCP server, `--source replay --case inj-0NN --no-diagnose`. It serves the six log-only tools,
-  with agent v2's descriptions, schemas and 4,000-character result cap, plus `submit_diagnosis` (below).
-  - Claude Code shows the tools to the model as `mcp__ci-triage__<name>`. That prefix is the one difference in
-    the tool definitions.
+  It is passed on stdin.
+  - **The bundle check (d):** agent v2's banked records hold the bundle's text (`user_message`). For every
+    holdout case, the SHA-256 of the bundle sent must equal the SHA-256 of that text. This also holds in
+    length: in all 30 records, `prompt_chars` equals the system prompt's 4,049 characters plus `user_message`.
+  - `inj-001` has no agent v2 record. In the dry run, the bundle is checked against the one agent v2's code
+    builds for it.
+- **Tools:** the C3 MCP server in replay mode, with `--no-diagnose`, `--submit` and `--no-instructions`. It
+  serves the six log-only tools, with agent v2's 4,000-character result cap, plus `submit_diagnosis` (below).
+  - Each tool's name, description and input schema are byte-identical to what agent v2 was offered
+    (`tool_specs(toolkit)`, tested).
+  - Claude Code shows the tools to the model as `mcp__triage__<name>`. That prefix is the one difference in the
+    tool definitions.
   - The server sends no MCP instructions for C5, because agent v2 had none.
-- **Answer schema:** `submit_diagnosis`. Its description is agent v2's (`SUBMIT_DESCRIPTION`) and its input
-  schema is `response_schema(Diagnosis)`, the schema agent v2's answer used. Agent v2 answers by calling this
-  tool, so the answer is a tool call here too.
+- **Tool results (c):** each result is the text agent v2's loop gave for the same call:
+  - `render(toolkit.call(...))`, on a toolkit of the case's scope;
+  - a repeated call is answered with `repeat_prefix(turn of the first call)`, a newline, then the earlier result.
+- **Calls per turn (a):** agent v2's loop ran every tool call of a turn (`run_tools`), with no maximum and no
+  limit message. In its banked Gemini log-only holdout run, every one of its 126 turns made one call, and no
+  case made more than 7 tool calls.
+  - Claude Code cannot make more calls in 7 turns than agent v2's loop allowed, so the server sets no maximum.
+  - Tool calls are reported per case and per turn, beside agent v2's.
+- **Answer schema:** `submit_diagnosis`, a new server option, off by default.
+  - Its description is agent v2's (`SUBMIT_DESCRIPTION`) and its input schema is `response_schema(Diagnosis)`,
+    the schema agent v2's answer used. Both are byte-identical to agent v2's `submit_spec()` (tested).
+  - Agent v2 answers by calling this tool, so the answer is a tool call here too.
   - Claude Code's `--json-schema` option is not used: it answers through a built-in tool, which the transcript
     check (section 6) would void.
 
@@ -41,26 +74,36 @@ The same as agent v2 in log-only mode, through the C3 MCP server:
 These are new options of `ci_triage.mcpserver`. Nothing frozen changes. Each applies one of agent v2's rules
 that the CLI cannot apply:
 
-- `--submit` adds `submit_diagnosis` and keeps the case's state:
-  - A valid submission is recorded and closes the case. The result says the diagnosis was received and the case
-    is closed. Every later call is refused and recorded.
-  - An invalid submission gets agent v2's repair message, with the validation errors, as the tool's result. That
-    is the one repair: after it, only `submit_diagnosis` is answered. A second invalid submission makes the
-    case invalid_output, scored as wrong.
+- `--submit` adds `submit_diagnosis`, serves agent v2's tool schemas, and keeps the case's state in the case's
+  private folder, so the answer turn's server process carries it on:
+  - The first valid call is the answer. It is checked with agent v2's `validate_submission` and recorded.
+  - Every later call, of any tool, gets agent v2's own refusal: `render(NotAvailableResult.of("<name> call",
+    NOT_RUN))`, where `NOT_RUN` is "not run: this turn submitted a diagnosis". The harness then ends the session.
+  - An invalid call gets agent v2's repair message, with the validation errors, as the tool's result, once, as
+    agent v2 did. After it, only `submit_diagnosis` is answered; other tools are refused with the same repair
+    message. A second invalid submission makes the case invalid_output, scored as wrong.
   - A repeated call (same tool and arguments as an earlier call in the case) is answered from the earlier result,
     as agent v2 does. After the second repeated call, every other tool is refused with agent v2's final-turn
     message, so the next answer must be a submission (agent v2's change c).
 - `--answer-only` lists `submit_diagnosis` only. It is used on the answer turn, as agent v2's answer turn offers
   only that tool.
 - `--no-instructions` sends no MCP instructions.
-- `--call-log <file>` writes every call: tool, arguments, result, result size, time, and whether it was refused.
-- `--dev-case inj-0NN` serves one v1.0 development case, for the pre-run check (section 4) only.
+- `--state <folder>` names the case's private folder. The server reads the case id from a file there and writes
+  every call to `calls.jsonl`: turn, tool, arguments, result, result size, time, and whether it was refused.
+  It reads the current turn number from a file the request log writes (below).
+- `--dev` lets `--state` name a v1.0 development case, for the dry run (section 4) only.
 
 ### Turns
 
 Agent v2 has 8 model turns, the answer turn included, plus one repair call. A turn can hold several tool calls.
-A turn here is one model request in the conversation: one `/v1/messages` request, counted from the request log
-(below). Claude Code's own side requests, if any, are not turns. They are recorded and checked like the rest.
+A turn here is one model request in the conversation: one `/v1/messages` request whose tools include the
+server's, counted from the request log (below). Claude Code's own side requests, if any, are not turns. They
+are recorded and checked like the rest.
+
+The request log writes the turn number when it receives a turn's request. A turn's tool calls reach the server
+only after that request's answer, so the server reads the right turn. It uses it for the call log and for
+`repeat_prefix`. Without the request log (section 3), the harness writes the number from each assistant message
+in the stream-json output instead.
 
 `claude --help` (2.1.355) does not list a turn limit. The binary accepts `--max-turns <turns>` (the string is in
 its argument parser). The pre-run check confirms that `--max-turns 7` stops after the 7th model request. If it
@@ -72,7 +115,11 @@ does not, this section is amended, as a deviation, before any holdout run.
    session (`--resume <session id>`) with `--max-turns 1`, or 2 if the repair is still unused, and the server in
    `--answer-only` mode. The user turn depends on how the search ended:
    - if it ended at the turn limit or by the repeat rule, agent v2's final-turn message;
-   - if the model stopped with text and no submission, agent v2's repair message.
+   - if the model stopped with text and no submission, agent v2's repair message, with agent v2's
+     `NO_SUBMISSION` as the error (the repair is then used, and `--max-turns 1`);
+   - if an invalid submission came on the last search turn, agent v2's repair message with its errors (the
+     repair is then used, and `--max-turns 1`). Claude Code needs a user turn to resume, so here the repair
+     message is a user turn as well as the tool's result.
 3. Still no valid submission: invalid_output, scored as wrong, as for agent v2.
 
 Agent v2's context budget (16,384 tokens) is not imposed: the CLI has no such limit, and it would come from
@@ -81,8 +128,19 @@ nothing agent v2 saw was cut by it.
 
 ## 3. The Claude Code session
 
-One fresh session per case, in id order. Each case gets a new empty folder
-`C:\c5\<case>\work` as its working directory, and a new empty config folder `C:\c5\<case>\config`.
+One fresh session per case, in id order. Each case gets a new run folder, `C:\c5\<random>`, with these empty
+folders:
+- `work`: the working directory;
+- `config`: `CLAUDE_CONFIG_DIR`;
+- `home`: `HOME`, `USERPROFILE`, `APPDATA` and `LOCALAPPDATA`;
+- `tmp`: `TEMP` and `TMP`.
+
+**No case id in anything the session can see (b).**
+- `<random>` is 12 random hex characters, and the server's name in `mcp.json` is `triage`.
+- The case id is only in a file in the case's private folder, which also has a random name and is outside
+  `C:\c5`. Only the server reads that file.
+- The map from case to folders is only in the harness log, which the session cannot reach.
+- The checks (section 6) search every request and every saved file for a case id (`inj-` and three digits).
 
 - The run root is under `C:\` so that no parent folder holds a `CLAUDE.md` or `.claude`. The harness checks
   every parent folder before each case.
@@ -95,8 +153,8 @@ claude -p --output-format stream-json --verbose
   --model claude-opus-5-5 --effort high
   --system-prompt <agent v2's system text>
   --tools ""
-  --strict-mcp-config --mcp-config C:\c5\<case>\mcp.json
-  --allowedTools "mcp__ci-triage__*"
+  --strict-mcp-config --mcp-config C:\c5\<random>\mcp.json
+  --allowedTools "mcp__triage"
   --permission-mode dontAsk --permission-prompts none
   --restricted --disable-slash-commands --no-chrome
   --session-id <new uuid> --max-turns 7
@@ -120,16 +178,20 @@ Every row is checked again on each case, from the session's `init` event and the
 `--bare` would block most of this in one flag, but it accepts only an API key and never reads a Claude plan's
 sign-in. The runs must use the plan, so `--bare` is not used.
 
-**Sign-in.** It is a long-lived plan token from `claude setup-token`, run once by you. It is passed as
-`CLAUDE_CODE_OAUTH_TOKEN` in the session's environment only. It is never written to the run folder, printed or
-logged. Before a case's files are kept, the harness scans them for the token.
+**Sign-in.** It is a long-lived plan token from `claude setup-token`, stored as the user environment variable
+`C5_CLAUDE_OAUTH_TOKEN`.
+- The harness reads it, from the process environment or from the user environment, and passes it as
+  `CLAUDE_CODE_OAUTH_TOKEN` to each Claude Code child process only.
+- It is never printed, logged, recorded or committed. Output says only whether it is set (True/False).
+- Every saved file is scanned for it, and only the count of occurrences is shown.
 
-**Request log.** `ANTHROPIC_BASE_URL` points at a recording proxy on `127.0.0.1`, which is C5a code. It
-forwards each request to Anthropic unchanged and writes the request and response bodies, never a header. This
-is the exact record of what the model received: system prompt, tool definitions, messages, and token usage.
-If Claude Code will not use the plan sign-in through a custom base URL, the pre-run check shows it. The checks
-then use the stream-json transcript and the session file only, and that is a deviation, recorded before any
-holdout run.
+**Request log (e).** `ANTHROPIC_BASE_URL` points at a recording proxy, which is C5a code.
+- It listens on loopback only (`127.0.0.1`), and forwards each request to Anthropic unchanged.
+- It writes the request and response bodies and never a header. That is the exact record of what the model
+  received: system prompt, tool definitions, messages, and token usage.
+- The dry run must show 0 occurrences of the token in every saved file (count only).
+- If the proxy fails with the plan token, it is dropped, as a dated amendment, for the stream-json transcript
+  plus the server's call logs.
 
 ### Model and effort
 
@@ -154,19 +216,30 @@ for `claude-opus-5-5`, `effortLevel: high`. `opus` resolves to `claude-opus-5-5`
 
 ## 4. Pre-run check (before any holdout case)
 
-The harness runs once, end to end, on one v1.0 development case (`inj-001`, through `--dev-case`). Its output is
-not part of C5, and its diagnosis is not graded. It must show:
+The harness runs on one v1.0 development case (`inj-001`, through `--dev`) and on no holdout case. Its output is
+not part of C5, and its diagnosis is never graded.
 
-- the `init` event lists exactly one MCP server, `ci-triage`, connected, and exactly its tools, with no built-in
+There are two sessions:
+- the protocol's run, end to end;
+- a mechanics run with `--max-turns 1`, which tests the turn limit and the answer-turn resume, since the first
+  session may submit before turn 7.
+
+They must show:
+
+- the `init` event lists exactly one MCP server, `triage`, connected, and exactly its tools, with no built-in
   tool;
 - the request log's system prompt is exactly agent v2's system text, and the first user message is exactly the
   bundle;
 - in every request, any text Claude Code adds is listed, and none of it is from this machine (section 6);
 - `--max-turns 7` stops after the 7th model request, and the answer-turn resume works;
-- the token is not in any kept file;
-- the model id and the effort flag are as above.
+- the token occurs 0 times in every saved file (count only);
+- the model id and the effort flag are as above;
+- **tool parity (c):** the session's call sequence, replayed through agent v2's toolkit and loop rules (on a
+  toolkit that first gathered the bundle, as agent v2's did), gives byte-identical outputs to those the session
+  received through MCP;
+- no case id in any request.
 
-Any finding is fixed, and recorded as a deviation if it changes this protocol, before case `inj-061` starts.
+Anything that does not hold becomes a dated amendment, committed before the first holdout case.
 
 ## 5. Blinding and freezing
 
@@ -174,12 +247,18 @@ Any finding is fixed, and recorded as a deviation if it changes this protocol, b
   only the section 6 checks look at the files. They are automated, and print counts and check results, never a
   diagnosis.
 - **The frozen folder:** `results/c5-claude-code/`. It holds:
-  - for each case: the stream-json transcript, the session file, the request log, the server's call log, the
-    bundle's sha256 and the timings;
+  - for each case: the stream-json transcript, the server's call log and the answer;
   - `run-notes.md` (pauses, errors, any deviation);
-  - `MANIFEST.sha256`, with the SHA-256 of every file.
-- **The freeze:** the folder is force-added and committed as B3's raw outputs were (`0cde213`), with its
-  manifest, before any grading code reads it. Grading reads it only through the manifest's hashes.
+  - `MANIFEST.sha256`.
+- **What stays local:** the request log (the proxy's captures), the session files and the harness log stay
+  local and gitignored. Request bodies carry account and session ids. The manifest lists them by SHA-256
+  only.
+- **The freeze:** only the transcripts, call logs, answers and the manifest are force-added, as B3's raw outputs
+  were (`0cde213`), before any grading code reads them. Grading reads them only through the manifest's hashes.
+- **The scan before the freeze commit:** every file to commit is scanned for the token (count only), the user
+  name, e-mail addresses, local paths and the real repository names. Any hit stops the commit.
+  - These strings are read at run time (the environment, git config and the remotes). No file in the repository
+    holds them.
 
 ## 6. Checks on every case (automated, before freezing)
 
@@ -187,7 +266,7 @@ A case is **void** if any of these fails. A void case is reported with its reaso
 Code in the primary test, and not rerun (one run per case). After a void, the remaining cases wait until the
 cause is fixed and recorded in `run-notes.md`, so the same fault does not repeat.
 
-1. Every tool call in the transcript and the request log is one of the server's tools (`mcp__ci-triage__*`). Any
+1. Every tool call in the transcript and the request log is one of the server's tools (`mcp__triage__*`). Any
    other tool call voids the case, even a refused one.
 2. The `init` event shows only the C3 server and its tools, and no built-in tool.
 3. Nothing from this machine reaches the model. No request holds any of these:
@@ -195,6 +274,8 @@ cause is fixed and recorded in `run-notes.md`, so the same fault does not repeat
    - the user name, an e-mail address, the repository's or the lab's real name (`Yassine-Elkesraoui`, `ci-triage-lab`);
    - text from a `CLAUDE.md`, a memory file or a note;
    - git output or environment details.
+
+   No request, transcript or call log holds a case id (`inj-` and three digits).
 
    The replay serves the lab as `example-org/app`, so none of these comes from the evidence. Text Claude Code
    adds that holds none of them, such as the date, is listed in the report, and does not void the case.
@@ -216,24 +297,20 @@ Every output is graded with grader v2.1 (`ci_triage.evaluation.grader`, the defa
 - one exact two-sided McNemar test on the discordant cases (`mcnemar_exact` in `scripts/b3_analysis.py`), at
   α = 0.05.
 
-To reach p < 0.05, the split of discordant cases must be at least (exact, two-sided):
+**Power (f).** Agent v2 missed 7 of the 30 cases (23/30), so Claude Code can win at most 7 discordant cases:
+- p < 0.05 needs 6 wins and 0 losses (p = 0.031), or 7 and 0 (p = 0.016);
+- 7 wins and 1 loss gives p = 0.070, and every other split is higher.
 
-| losses | wins needed |
-|---|---|
-| 0 | 6 |
-| 1 | 8 |
-| 2 | 10 |
-| 3 | 12 |
-| 4 | 13 |
+A non-significant result is likely, and it is not evidence of no difference.
 
-A non-significant result is not evidence that the two are equal.
+Every table names this arm **Claude Code (Opus 5.5, agent v2's prompt)**.
 
 **Descriptive only (no test, no significance claim):**
 - category accuracy against hybrid v1 and one-call v2, both Gemini log-only, from their banked B4 grades;
 - suspect-file accuracy (grader v2.1's localisation), for Claude Code and the three phase B predictors;
 - cost per case and in total:
-  - model turns, tool calls (with refusals and repeats), input, output and cached tokens (from the request
-    log), and wall time;
+  - model turns, tool calls per case and per turn (with refusals and repeats), input, output and cached
+    tokens (from the request log), and wall time;
   - with agent v2's turns, tool calls, tokens and time beside them;
   - tokens are from different tokenizers and are not compared as equal units;
 - per-category results: correct cases per labelled category, and the confusion against agent v2's;
@@ -249,14 +326,19 @@ revises one.
   so a rerun could differ. Agent v2 ran at temperature 0 with seed 42. There is no estimate of run-to-run
   variance.
 - **A different model family, in a different harness.** `claude-opus-5-5` at high effort, against
-  `gemini-3.5-flash-lite` at minimal thinking: a much larger model that thinks before it answers.
+  `gemini-3.5-flash-lite` at minimal thinking: a different, more capable model tier that reasons before it
+  answers.
   - The tools, evidence, task text, answer schema and turn limit are matched. The model and the harness are not:
     Claude Code's request format, its tool-name prefix, any text it adds, and the context it does not limit.
   - A difference is the brain and harness together, not the brain alone.
 - **The holdout was already used.** Phase B evaluated, analysed and published these 30 cases, and they shaped
   phase C. They are not new to the project.
-  - The model cannot have trained on them: the lab was created in September 2026 and its v1.1 cases
-    committed in December 2026, both after the model's stated knowledge cutoff (June 2026).
+  - Training contamination:
+    - The lab repository (`ci-triage-lab`, public) was created on 2026-09-22, and its first commit is
+      2026-09-22. Its v1.1 holdout cases were committed in December 2026 (`eaafe72`, 2026-12-05).
+    - The model's stated knowledge cutoff is June 2026. The lab is younger than that, so the model cannot have
+      trained on it.
+    - This rests on the stated cutoff. The lab's public history cannot be older than its creation date.
   - The labels and `injections/` stay unreachable through the server, as in phase B.
 - **30 cases, low power** (see the table above).
 - **Plan limits.** A pause between cases does not change a case, but the runs may span days; the dates are
