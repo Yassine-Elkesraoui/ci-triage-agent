@@ -511,6 +511,10 @@ revises one.
   holdout case.
 - Any other change to the harness after that is a deviation (see the top of this protocol).
 
+**Enabling commit: `6083b2a23bd06c2afc5dfed38dba01174fc2e301`** (`6083b2a`, 2026-12-22). It changes only `HOLDOUT_ENABLED = False` to `True` in
+`src/ci_triage/c5/__main__.py`. CI was green on it: run 51135499164, 5,365 passed and 50 skipped. The 30
+holdout cases run from this commit.
+
 **Replaced before any holdout case:** `855111a` (CI run 51128116277, green). It had no runner and no pre-session
 bundle check, and its turn limit would have refused the answer turn (bundle-check and runner amendment).
 
