@@ -37,7 +37,7 @@ from ci_triage.mcpserver.c5 import AGENT_V2, agent_v2_definitions
 from ci_triage.tools import render
 
 DEV_CASE = "inj-001"
-HOLDOUT_ENABLED = False  # the enabling commit changes only this line (docs/c5-protocol.md, "Harness")
+HOLDOUT_ENABLED = True  # the enabling commit changes only this line (docs/c5-protocol.md, "Harness")
 
 
 def analyse(run: CaseRun, result: dict[str, Any], private: dict[str, set[str]], token: str) -> dict[str, Any]:
