@@ -108,8 +108,8 @@ and produce a diagnosis for a failing run.
 ## C4 decisions (2026-12-22: C4 redefined as packaging, tracing and regression tests)
 
 13. **C4 is packaging, tracing and regression tests.**
-    - The old C4 row was the demo failures. Both C2 demos ran (`docs/c2-live-demo.md`), and the old row is not
-      claimed here.
+    - The old C4 row was the demo failures. Both C2 demos ran (`docs/c2-live-demo.md`); decision 17 marks the
+      old row superseded.
     - The MCP server also gets `--no-diagnose` (for C5): `diagnose_run` is neither listed nor callable.
 14. **Locked dependencies, phase B's versions.**
     - The two lockfiles pin every package at the version in the venv where phase B ran.
@@ -124,6 +124,26 @@ and produce a diagnosis for a failing run.
     - `results/` stays uncommitted.
     - Hybrid v1's Gemini answers are rebuilt from agent v2's banked records, so the regression makes no model call.
 
+## C5 and C6 decisions (2026-12-22, after C4 was accepted, before any C5 code or run)
+
+17. **The old C4 row ("Demo failures") and the old C5 row ("Watching") are superseded by the C2 demos.**
+    - Both demo failures were pushed to ci-triage-lab with neutral commit messages and branch names. Their
+      intended categories were written down before they ran (`docs/c2-live-demo.md`).
+    - Each was triaged by the webhook service from GitHub's `workflow_run` event, with no manual step after
+      the push, and its comment was posted on the pull request.
+    - That covers the old rows' checks: the demo failures, and a new failing run getting a record with no
+      manual step.
+    - The demo-failure rules below still apply to any later live case.
+18. **C5 is a comparison with Claude Code** (`docs/c5-protocol.md`). It runs on the 30 holdout cases, log-only,
+    with exactly agent v2's tools and evidence through the C3 MCP server.
+    - The protocol is committed before any C5 harness code is run on a holdout case.
+    - Its raw outputs are frozen with a manifest and committed before any is graded, as in B3. The frozen run
+      folder is force-added like `results/b3-holdout`; other `results/` output stays uncommitted.
+19. **C6 is the phase C report plus the portfolio.**
+    - The report covers what ran live, the cost and the failures, with C5's results in their own section.
+    - The portfolio presents the project, from phase A to phase C.
+    - No live or C5 figure is pooled with phase A or phase B, and none revises a phase B figure.
+
 ## Steps
 
 Each step has one success check. A step is done when its check passes and the result is committed.
@@ -134,10 +154,12 @@ Each step has one success check. A step is done when its check passes and the re
 | C2 | **Model, hosting and mode decision** (above), then **C2a: the webhook service.** It verifies GitHub's signature, takes failed `workflow_run` events for configured repositories and triages each in the background with the live source and hybrid v1 in log-only mode. It writes one local record per run and prints, in a dry run, the comment it would post. It is tested offline, then in one local dry run. | The decisions are committed before any C2 code. The offline tests pass in CI. One correctly signed payload for a real failed lab run gives a record and a printed comment, with nothing posted. |
 | C3 | **MCP server** (redefined on 2026-12-21, see C3 decisions). `ci_triage.mcpserver` over stdio, on the official Python MCP SDK: agent v2's log-only tools with their limits, plus `diagnose_run` (hybrid v1, log-only, nothing posted), from `--source live` or `--source replay --case inj-0NN`. | Offline tests pass in CI: the tool list and schemas, blocked paths refused through MCP, the replay's scope (no tool reaches another case or any label), and `diagnose_run` with a scripted model. One manual `diagnose_run` on a live lab run through Claude Code. |
 | C4 | **Packaging, tracing and regression tests** (redefined on 2026-12-22, see C4 decisions). A lockfile CI installs from, a Docker image and compose file, OpenTelemetry tracing (one trace per triage), and offline regression tests against banked phase A/B outputs. | CI installs from the lock and passes the regression tests (rules v1 on all 90 cases in both modes; hybrid v1 on six holdout cases on recorded Gemini answers). The image builds, compose answers `/health`, and one triage gives one trace. |
-| C5 | **Watching.** A failed run on the watched repository is triaged without a manual step, in the C2 hosting. | A new failing run on ci-triage-lab gets a record from the runner with no manual step after the push. |
-| C6 | **Phase C report.** What ran live, the cost, the failures, and the live cases, labelled and reported on their own. | The report's live results are in their own section and table, each live case's label was written before its diagnosis was read, and no live figure is pooled with phase A or phase B. |
+| C5 | **Claude Code comparison** (redefined on 2026-12-22, see decisions 17 and 18; the old row, "Watching", is superseded by the C2 demos). Claude Code in headless mode, one fresh isolated session per holdout case, with only the C3 MCP server (replay, `--no-diagnose`) and agent v2's task text, bundle, answer schema and turn limit, under the protocol in `docs/c5-protocol.md`. | The protocol is committed before any run. All 30 cases run, are checked (MCP tool calls only, nothing from this machine) and are frozen with a manifest and committed before any is graded. They are then graded with grader v2.1 and analysed as the protocol says. |
+| C6 | **Phase C report and portfolio** (redefined on 2026-12-22, see decision 19). What ran live, the cost, the failures, C5's comparison in its own section, and a portfolio presentation of the project. | The report's live and C5 results are in their own sections and tables. Each live case's label was written before its diagnosis was read, and no live or C5 figure is pooled with phase A or phase B. |
 
 ## Demo failures
+
+(Applied to the two C2 demos; they stay the rules for any later live case.)
 
 - Commit messages and branch names are neutral. They describe the change as an ordinary developer would
   ("Update requirements.txt", "Adjust test timeout"), never the category, the word "inject", a case id or the
@@ -156,5 +178,8 @@ Each step has one success check. A step is done when its check passes and the re
 - Live cases are few, not sampled from real-world failures, and partly built by me. At most they show that the
   design runs end to end on real data and how it behaves there. They do not estimate accuracy on real
   repositories.
+- C5 compares Claude Code with agent v2 on the phase B holdout, one run per case. It says how a different
+  model, in a different harness, does with the same tools and evidence on those 30 cases. It is not a phase B
+  result and does not revise one.
 - Parity between live and replay (C1) shows that the tools read the same data in both. It is not evidence about
   predictor accuracy.
