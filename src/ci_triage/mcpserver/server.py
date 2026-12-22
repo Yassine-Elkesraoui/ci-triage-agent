@@ -5,6 +5,10 @@ agent's input models; the toolkit validates the arguments itself and answers bad
 with a ``NotAvailableResult``. A call the server refuses before any tool runs (``ToolError``: no such target, an
 unwatched repository, a run outside the replay) comes back as an error result.
 
+``build_server(backend, diagnose=False)`` (``--no-diagnose``) leaves ``diagnose_run`` out: it is not listed, and a
+call to it is answered like a call to any unknown tool. C5 needs that: a client that triages a replay case itself
+must not be able to ask hybrid v1 for the answer.
+
 Every tool is marked read-only, non-destructive and idempotent. Calls run one at a time in a worker thread, since
 the tools and the triage block on HTTP and on the model.
 """
@@ -18,6 +22,8 @@ import anyio
 import mcp_types as types
 from mcp.server import Server
 
+from ci_triage.tools import TOOLS, render
+from ci_triage.tools.models import NotAvailableResult
 from ci_triage.mcpserver.backends import DIAGNOSE_DESCRIPTION, DIAGNOSE_RUN, DIAGNOSE_SCHEMA, Backend, ToolError
 
 SERVER_NAME = "ci-triage"
@@ -29,12 +35,13 @@ def _annotations(backend: Backend) -> types.ToolAnnotations:
                                  open_world_hint=backend.source == "live")
 
 
-def tool_list(backend: Backend) -> list[types.Tool]:
+def tool_list(backend: Backend, diagnose: bool = True) -> list[types.Tool]:
     annotations = _annotations(backend)
     tools = [types.Tool(name=d["name"], description=d["description"], input_schema=d["input_schema"],
                         annotations=annotations) for d in backend.tool_definitions()]
-    tools.append(types.Tool(name=DIAGNOSE_RUN, description=DIAGNOSE_DESCRIPTION, input_schema=DIAGNOSE_SCHEMA,
-                            annotations=annotations))
+    if diagnose:
+        tools.append(types.Tool(name=DIAGNOSE_RUN, description=DIAGNOSE_DESCRIPTION, input_schema=DIAGNOSE_SCHEMA,
+                                annotations=annotations))
     return tools
 
 
@@ -42,14 +49,17 @@ def _text(text: str, is_error: bool = False) -> types.CallToolResult:
     return types.CallToolResult(content=[types.TextContent(type="text", text=text)], is_error=is_error)
 
 
-def build_server(backend: Backend) -> Server:
+def build_server(backend: Backend, diagnose: bool = True) -> Server:
     lock = anyio.Lock()
+    instructions = backend.instructions if diagnose else backend.instructions_without_diagnose
 
     async def list_tools(ctx: Any, params: types.PaginatedRequestParams | None) -> types.ListToolsResult:
-        return types.ListToolsResult(tools=tool_list(backend))
+        return types.ListToolsResult(tools=tool_list(backend, diagnose))
 
     def run(name: str, arguments: dict[str, Any]) -> types.CallToolResult:
         try:
+            if name == DIAGNOSE_RUN and not diagnose:  # exactly the toolkit's answer to an unknown tool
+                return _text(render(NotAvailableResult.of(f"tool {name!r}", f"unknown tool; tools are: {', '.join(TOOLS)}")))
             if name == DIAGNOSE_RUN:
                 extra = set(arguments) - set(DIAGNOSE_SCHEMA["properties"])
                 if extra:
@@ -71,5 +81,5 @@ def build_server(backend: Backend) -> Server:
         async with lock:
             return await anyio.to_thread.run_sync(run, params.name, dict(arguments))
 
-    return Server(SERVER_NAME, version=SERVER_VERSION, instructions=backend.instructions,
+    return Server(SERVER_NAME, version=SERVER_VERSION, instructions=instructions,
                   on_list_tools=list_tools, on_call_tool=call_tool)

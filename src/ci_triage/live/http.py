@@ -36,6 +36,8 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+from ci_triage.tracing import traced_transport
+
 API_URL = "https://api.github.com"
 API_VERSION = "2022-11-28"
 USER_AGENT = "ci-triage-agent"
@@ -133,7 +135,7 @@ class GitHubClient:
                  max_rate_waits: int = 3, sleep: Callable[[float], None] = time.sleep,
                  clock: Callable[[], float] = time.time) -> None:
         self.__token = token or None
-        self.transport = transport or UrllibTransport()
+        self.transport = traced_transport(transport or UrllibTransport())  # a github.request span per request
         self.api_url = api_url.rstrip("/")
         self._api_host = urllib.parse.urlsplit(self.api_url).netloc.lower()
         self.timeout = timeout

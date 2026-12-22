@@ -21,9 +21,19 @@ jobs:
         run: test "$(git -C lab rev-parse --is-shallow-repository)" = false
       - uses: actions/setup-python@v6
         with:
-          python-version: "3.11"
+          python-version: "3.11.9"  # phase B's, as its records say
           cache: pip
+      # Every dependency from the lockfile, hash-checked, nothing else resolved; then the package itself (C4).
       - name: Install
-        run: pip install -e ".[dev,agent,service,mcp]"
+        run: |
+          pip install --require-hashes --no-deps -r requirements.lock
+          pip install --no-deps -e .
+          pip check
+      # The summary line becomes a public annotation on the run, so the counts can be read without the log.
       - name: Run tests
-        run: pytest
+        run: |
+          set -o pipefail
+          pytest 2>&1 | tee pytest.out
+      - name: Report the counts
+        if: always()
+        run: echo "::notice title=pytest::$(grep -E '^=+ .* in [0-9.]+s' pytest.out | tail -1 | tr -d '=' | xargs)"

@@ -30,6 +30,7 @@ from ci_triage.service.poster import Poster
 from ci_triage.service.records import HANDLED, PostResult, read_record, write_record
 from ci_triage.service.settings import Settings
 from ci_triage.service.triage import Triager
+from ci_triage.tracing import set_attributes, span
 from ci_triage.service.worker import TriageWorker
 
 log = logging.getLogger("ci_triage.service")
@@ -46,6 +47,13 @@ class Service:
         return record is not None and record.status in HANDLED
 
     def handle(self, request: TriageRequest) -> None:
+        """One trace: the triage, the comment's delivery and the record."""
+        with span("webhook.triage", **{"ci_triage.repo": request.repo, "ci_triage.run_id": request.run_id,
+                                       "ci_triage.attempt": request.attempt}) as s:
+            self._handle(request)
+            set_attributes(s, **{"ci_triage.dry_run": self.settings.dry_run})
+
+    def _handle(self, request: TriageRequest) -> None:
         record = self.triager.run(request, self.received.pop(request.key, None))
         if record.diagnosis is not None:
             record.comment = comment.render(record, self.settings.show_fix)

@@ -28,12 +28,18 @@ For this project only (local scope, kept in your user config, not in the reposit
 server inherits `GITHUB_TOKEN` and `GEMINI_API_KEY` from the environment Claude Code runs in.
 
 ```powershell
-claude mcp add --scope local ci-triage -- "C:/Users/Pitbull/Documents/ci-triage-agent/.venv/Scripts/python.exe" -m ci_triage.mcpserver --source live
+claude mcp add --scope local ci-triage -- "<repo>/.venv/Scripts/python.exe" -m ci_triage.mcpserver --source live
 claude mcp get ci-triage        # Status: Connected
 claude mcp remove ci-triage -s local
 ```
 
-For a replay, end the command with `--source replay --case inj-0NN` instead. The venv needs
+For a replay, end the command with `--source replay --case inj-0NN` instead.
+
+`--no-diagnose` (added in C4, for C5) starts the server without `diagnose_run`:
+- the tool is not listed, and the instructions do not name it;
+- a call to it gets the toolkit's answer to an unknown tool.
+
+A client triaging a replay case itself then cannot ask hybrid v1 for the answer. The venv needs
 `pip install -e ".[agent,llm,mcp]"`.
 
 Tools added while a Claude Code session is running show up in the next session.

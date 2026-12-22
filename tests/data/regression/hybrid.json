@@ -1,0 +1,532 @@
+{
+ "sources": {
+  "b3-holdout/hybrid_v1-gemini-log-only/cases.jsonl": {
+   "file": "results/b3-holdout/hybrid_v1-gemini-log-only/cases.jsonl",
+   "sha256": "f3363b04b1dc339fbaa2df3f142072ec6c87ada7915415089c8e8283aea5b099"
+  },
+  "b3-holdout/agent_v2-gemini-log-only/cases.jsonl": {
+   "file": "results/b3-holdout/agent_v2-gemini-log-only/cases.jsonl",
+   "sha256": "d55c0a606c581c6e49566cdd8c11e7c14bab4ed9e9661c8587279008a5a2889a"
+  }
+ },
+ "cases": [
+  {
+   "case_id": "inj-061",
+   "decided_by": "agent_v2",
+   "rule": "7",
+   "status": "ok",
+   "diagnosis": {
+    "category": "real_regression",
+    "confidence": 1.0,
+    "failing_job": "Import & route smoke tests",
+    "failing_step": "Run smoke tests",
+    "suspect_file": "tests/test_app.py",
+    "evidence": [
+     {
+      "quote": "    assert body[\"status\"] == \"running\"",
+      "source": "file"
+     },
+     {
+      "quote": "KeyError: 'status'",
+      "source": "log"
+     },
+     {
+      "quote": "        \"state\": \"running\",",
+      "source": "file"
+     }
+    ],
+    "root_cause": "The root endpoint was updated to return a 'state' key instead of 'status', but the test still asserts body['status'] == 'running'.",
+    "suggested_fix": "    assert body[\"state\"] == \"running\"",
+    "recommended_action": "fix_code"
+   },
+   "turns": [
+    {
+     "turn": 1,
+     "submitted": false,
+     "forced": null
+    },
+    {
+     "turn": 2,
+     "submitted": false,
+     "forced": null
+    },
+    {
+     "turn": 3,
+     "submitted": false,
+     "forced": null
+    },
+    {
+     "turn": 4,
+     "submitted": false,
+     "forced": null
+    },
+    {
+     "turn": 5,
+     "submitted": true,
+     "forced": null
+    }
+   ],
+   "tool_calls": [
+    {
+     "turn": 1,
+     "name": "get_file",
+     "arguments": {
+      "path": "tests/test_app.py",
+      "max_lines": 100,
+      "offset": 0
+     },
+     "output_chars": 1931
+    },
+    {
+     "turn": 2,
+     "name": "get_file",
+     "arguments": {
+      "offset": 0,
+      "path": "api/main.py",
+      "max_lines": 100
+     },
+     "output_chars": 3925
+    },
+    {
+     "turn": 3,
+     "name": "list_runs",
+     "arguments": {
+      "limit": 5
+     },
+     "output_chars": 461
+    },
+    {
+     "turn": 4,
+     "name": "get_run",
+     "arguments": {
+      "run_id": 45669337564
+     },
+     "output_chars": 406
+    }
+   ],
+   "repaired": false,
+   "llm_purposes": [
+    "turn",
+    "turn",
+    "turn",
+    "turn",
+    "turn"
+   ],
+   "model": "gemini-3.5-flash-lite"
+  },
+  {
+   "case_id": "inj-064",
+   "decided_by": "agent_v2",
+   "rule": "7",
+   "status": "ok",
+   "diagnosis": {
+    "category": "real_regression",
+    "confidence": 1.0,
+    "failing_job": "Import & route smoke tests",
+    "failing_step": "Run smoke tests",
+    "suspect_file": "api/models/schemas.py",
+    "evidence": [
+     {
+      "quote": "    def _check_question_length(cls, value: str) -> str:\n        if not 3 <= len(value) <= 2000:\n>           raise TypeError(f\"question must be 3-2000 characters, got {len(value)}\")\nE           TypeError: question must be 3-2000 characters, got 2001\n\napi/models/schemas.py:40: TypeError",
+      "source": "log"
+     },
+     {
+      "quote": "def test_chat_request_rejects_overlong_question() -> None:\n    with pytest.raises(ValidationError):\n        ChatRequest(question=\"x\" * 2001)",
+      "source": "file"
+     }
+    ],
+    "root_cause": "Raising a TypeError instead of a Pydantic ValidationError in the custom field validator causes tests expecting ValidationError to fail.",
+    "suggested_fix": "    @field_validator(\"question\", mode=\"before\")\n    @classmethod\n    def _check_question_length(cls, value: str) -> str:\n        if not 3 <= len(value) <= 2000:\n            raise ValueError(f\"question must be 3-2000 characters, got {len(value)}\")\n        return value",
+    "recommended_action": "fix_code"
+   },
+   "turns": [
+    {
+     "turn": 1,
+     "submitted": false,
+     "forced": null
+    },
+    {
+     "turn": 2,
+     "submitted": false,
+     "forced": null
+    },
+    {
+     "turn": 3,
+     "submitted": true,
+     "forced": null
+    }
+   ],
+   "tool_calls": [
+    {
+     "turn": 1,
+     "name": "get_file",
+     "arguments": {
+      "path": "tests/test_behaviour.py",
+      "offset": 0,
+      "max_lines": 100
+     },
+     "output_chars": 3571
+    },
+    {
+     "turn": 2,
+     "name": "get_file",
+     "arguments": {
+      "max_lines": 100,
+      "offset": 0,
+      "path": "api/models/schemas.py"
+     },
+     "output_chars": 2148
+    }
+   ],
+   "repaired": false,
+   "llm_purposes": [
+    "turn",
+    "turn",
+    "turn"
+   ],
+   "model": "gemini-3.5-flash-lite"
+  },
+  {
+   "case_id": "inj-067",
+   "decided_by": "agent_v2",
+   "rule": "7",
+   "status": "ok",
+   "diagnosis": {
+    "category": "real_regression",
+    "confidence": 1.0,
+    "failing_job": "Import & route smoke tests",
+    "failing_step": "Run smoke tests",
+    "suspect_file": "tests/test_behaviour.py",
+    "evidence": [
+     {
+      "quote": "FAILED tests/test_behaviour.py::test_chunking_char_count_matches_content_length - AssertionError: assert 1 > 1",
+      "source": "log"
+     },
+     {
+      "quote": "    chunks = asyncio.run(first_result())  # the full document is submitted first\n>       assert len(chunks) > 1\nE       AssertionError: assert 1 > 1",
+      "source": "log"
+     }
+    ],
+    "root_cause": "The test test_chunking_char_count_matches_content_length races two tasks (one long text, one short summary) using asyncio.FIRST_COMPLETED, assuming the long text will finish first; however, due to random delay, the short summary task finished first sometimes or always, resulting in only 1 chunk instead of >1.",
+    "suggested_fix": "null",
+    "recommended_action": "fix_code"
+   },
+   "turns": [
+    {
+     "turn": 1,
+     "submitted": false,
+     "forced": null
+    },
+    {
+     "turn": 2,
+     "submitted": true,
+     "forced": null
+    }
+   ],
+   "tool_calls": [
+    {
+     "turn": 1,
+     "name": "get_file",
+     "arguments": {
+      "path": "tests/test_behaviour.py",
+      "max_lines": 200,
+      "offset": 0
+     },
+     "output_chars": 3982
+    }
+   ],
+   "repaired": false,
+   "llm_purposes": [
+    "turn",
+    "turn"
+   ],
+   "model": "gemini-3.5-flash-lite"
+  },
+  {
+   "case_id": "inj-073",
+   "decided_by": "agent_v2",
+   "rule": "7",
+   "status": "ok",
+   "diagnosis": {
+    "category": "dependency",
+    "confidence": 1.0,
+    "failing_job": "Import & route smoke tests",
+    "failing_step": "App imports on a clean machine",
+    "suspect_file": "requirements.txt",
+    "evidence": [
+     {
+      "quote": "RuntimeError: Form data requires \"python-multipart\" to be installed.",
+      "source": "log"
+     },
+     {
+      "quote": "You can install \"python-multipart\" with:",
+      "source": "log"
+     }
+    ],
+    "root_cause": "The application uses FastAPI form data features, but the required \"python-multipart\" package is missing from requirements.txt.",
+    "suggested_fix": "python-multipart==0.0.20",
+    "recommended_action": "fix_dependency"
+   },
+   "turns": [
+    {
+     "turn": 1,
+     "submitted": false,
+     "forced": null
+    },
+    {
+     "turn": 2,
+     "submitted": true,
+     "forced": null
+    }
+   ],
+   "tool_calls": [
+    {
+     "turn": 1,
+     "name": "get_file",
+     "arguments": {
+      "path": "requirements.txt"
+     },
+     "output_chars": 3410
+    }
+   ],
+   "repaired": false,
+   "llm_purposes": [
+    "turn",
+    "turn"
+   ],
+   "model": "gemini-3.5-flash-lite"
+  },
+  {
+   "case_id": "inj-077",
+   "decided_by": "agent_v2",
+   "rule": "7",
+   "status": "ok",
+   "diagnosis": {
+    "category": "environment",
+    "confidence": 1.0,
+    "failing_job": "Import & route smoke tests",
+    "failing_step": "App imports on a clean machine",
+    "suspect_file": ".github/workflows/ci.yml",
+    "evidence": [
+     {
+      "quote": "        working-directory: api\n        run: python -c \"from api.main import app; print('CLEAN IMPORT OK')\"",
+      "source": "file"
+     },
+     {
+      "quote": "ModuleNotFoundError: No module named 'api'",
+      "source": "log"
+     }
+    ],
+    "root_cause": "The workflow runs python with working-directory: api, so trying to import 'api.main' fails because python looks inside the api directory for an 'api' package.",
+    "suggested_fix": "      - name: App imports on a clean machine\n        run: python -c \"from api.main import app; print('CLEAN IMPORT OK')\"",
+    "recommended_action": "fix_config"
+   },
+   "turns": [
+    {
+     "turn": 1,
+     "submitted": false,
+     "forced": null
+    },
+    {
+     "turn": 2,
+     "submitted": false,
+     "forced": null
+    },
+    {
+     "turn": 3,
+     "submitted": false,
+     "forced": null
+    },
+    {
+     "turn": 4,
+     "submitted": true,
+     "forced": null
+    }
+   ],
+   "tool_calls": [
+    {
+     "turn": 1,
+     "name": "get_file",
+     "arguments": {
+      "path": ".github/workflows/ci.yml"
+     },
+     "output_chars": 1140
+    },
+    {
+     "turn": 2,
+     "name": "get_file",
+     "arguments": {
+      "path": ""
+     },
+     "output_chars": 631
+    },
+    {
+     "turn": 3,
+     "name": "get_file",
+     "arguments": {
+      "path": "api"
+     },
+     "output_chars": 377
+    }
+   ],
+   "repaired": true,
+   "llm_purposes": [
+    "turn",
+    "turn",
+    "turn",
+    "turn",
+    "repair"
+   ],
+   "model": "gemini-3.5-flash-lite"
+  },
+  {
+   "case_id": "inj-079",
+   "decided_by": "agent_v2",
+   "rule": "7",
+   "status": "ok",
+   "diagnosis": {
+    "category": "environment",
+    "confidence": 1.0,
+    "failing_job": "Import & route smoke tests",
+    "failing_step": "Summarise evaluation results",
+    "suspect_file": ".github/workflows/ci.yml",
+    "evidence": [
+     {
+      "quote": "/home/runner/work/_temp/6fd7e10e-447a-4ff9-96c3-f5c1dcc108f1.sh: line 1: ./stats.py: Permission denied",
+      "source": "log"
+     },
+     {
+      "quote": "27|         run: ./stats.py",
+      "source": "file"
+     }
+    ],
+    "root_cause": "The stats.py script lacks execution permissions (chmod +x), causing the workflow step to fail with exit code 126.",
+    "suggested_fix": "python stats.py",
+    "recommended_action": "fix_config"
+   },
+   "turns": [
+    {
+     "turn": 1,
+     "submitted": false,
+     "forced": null
+    },
+    {
+     "turn": 2,
+     "submitted": false,
+     "forced": null
+    },
+    {
+     "turn": 3,
+     "submitted": false,
+     "forced": null
+    },
+    {
+     "turn": 4,
+     "submitted": false,
+     "forced": null
+    },
+    {
+     "turn": 5,
+     "submitted": false,
+     "forced": null
+    },
+    {
+     "turn": 6,
+     "submitted": false,
+     "forced": null
+    },
+    {
+     "turn": 7,
+     "submitted": false,
+     "forced": null
+    },
+    {
+     "turn": 8,
+     "submitted": true,
+     "forced": "max_turns"
+    }
+   ],
+   "tool_calls": [
+    {
+     "turn": 1,
+     "name": "get_jobs",
+     "arguments": {
+      "run_id": 46877723490
+     },
+     "output_chars": 1577
+    },
+    {
+     "turn": 2,
+     "name": "extract_failure_block",
+     "arguments": {
+      "job_id": 143448219162
+     },
+     "output_chars": 412
+    },
+    {
+     "turn": 3,
+     "name": "get_job_log",
+     "arguments": {
+      "job_id": 143448219162,
+      "max_lines": 100,
+      "offset": 580
+     },
+     "output_chars": 3262
+    },
+    {
+     "turn": 4,
+     "name": "get_job_log",
+     "arguments": {
+      "offset": 614,
+      "job_id": 143448219162,
+      "max_lines": 100
+     },
+     "output_chars": 3983
+    },
+    {
+     "turn": 5,
+     "name": "get_job_log",
+     "arguments": {
+      "offset": 647,
+      "max_lines": 100,
+      "job_id": 143448219162
+     },
+     "output_chars": 3520
+    },
+    {
+     "turn": 6,
+     "name": "get_file",
+     "arguments": {
+      "offset": 0,
+      "path": "stats.py",
+      "ref": null,
+      "max_lines": 100
+     },
+     "output_chars": 2917
+    },
+    {
+     "turn": 7,
+     "name": "get_file",
+     "arguments": {
+      "offset": 0,
+      "max_lines": 100,
+      "path": ".github/workflows/ci.yml"
+     },
+     "output_chars": 1181
+    }
+   ],
+   "repaired": false,
+   "llm_purposes": [
+    "turn",
+    "turn",
+    "turn",
+    "turn",
+    "turn",
+    "turn",
+    "turn",
+    "answer"
+   ],
+   "model": "gemini-3.5-flash-lite"
+  }
+ ]
+}

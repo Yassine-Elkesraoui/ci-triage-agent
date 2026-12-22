@@ -105,6 +105,25 @@ and produce a diagnosis for a failing run.
     - `--source replay --case inj-0NN`: one holdout case, scoped exactly as in phase B (`ReplaySource`, log-only),
       naming no case id. The replay source is meant for C5.
 
+## C4 decisions (2026-12-22: C4 redefined as packaging, tracing and regression tests)
+
+13. **C4 is packaging, tracing and regression tests.**
+    - The old C4 row was the demo failures. Both C2 demos ran (`docs/c2-live-demo.md`), and the old row is not
+      claimed here.
+    - The MCP server also gets `--no-diagnose` (for C5): `diagnose_run` is neither listed nor callable.
+14. **Locked dependencies, phase B's versions.**
+    - The two lockfiles pin every package at the version in the venv where phase B ran.
+    - CI installs from `requirements.lock` with hashes, on Python 3.11.9.
+15. **Docker and tracing add no secret anywhere.**
+    - Secrets come from `.env` (gitignored, outside the build context) at run time.
+    - Tracing records no header, no query and no URL off the API host, and scrubs every secret.
+    - Tracing wraps the frozen code; it does not edit it.
+16. **The regression fixtures are copies, not results.**
+    - `tests/data/regression/` holds banked diagnoses and tool calls extracted from the gitignored `results/`,
+      with no label.
+    - `results/` stays uncommitted.
+    - Hybrid v1's Gemini answers are rebuilt from agent v2's banked records, so the regression makes no model call.
+
 ## Steps
 
 Each step has one success check. A step is done when its check passes and the result is committed.
@@ -114,7 +133,7 @@ Each step has one success check. A step is done when its check passes and the re
 | C1 | **Live GitHub source.** A `GitHubSource` over the REST API with the read-only `GITHUB_TOKEN`, with the same interface as `ReplaySource`, so every tool reads live data. The replay's path blocks are applied (the lab's `injections/`, label and dataset files, and the D1 release files are refused). It handles pagination, timeouts, retries on 5xx, rate limits and the job-log redirect. Offline tests run on recorded responses, plus a CLI that prints the evidence bundle for a repo and run id. No model call. | For 6 lab v1.1 cases, one per category, every tool called through live and replay with the same arguments gives identical output, or a difference listed and explained as expected. CI is green with no network. |
 | C2 | **Model, hosting and mode decision** (above), then **C2a: the webhook service.** It verifies GitHub's signature, takes failed `workflow_run` events for configured repositories and triages each in the background with the live source and hybrid v1 in log-only mode. It writes one local record per run and prints, in a dry run, the comment it would post. It is tested offline, then in one local dry run. | The decisions are committed before any C2 code. The offline tests pass in CI. One correctly signed payload for a real failed lab run gives a record and a printed comment, with nothing posted. |
 | C3 | **MCP server** (redefined on 2026-12-21, see C3 decisions). `ci_triage.mcpserver` over stdio, on the official Python MCP SDK: agent v2's log-only tools with their limits, plus `diagnose_run` (hybrid v1, log-only, nothing posted), from `--source live` or `--source replay --case inj-0NN`. | Offline tests pass in CI: the tool list and schemas, blocked paths refused through MCP, the replay's scope (no tool reaches another case or any label), and `diagnose_run` with a scripted model. One manual `diagnose_run` on a live lab run through Claude Code. |
-| C4 | **Demo failures.** New failures on ci-triage-lab, each written to a plan with its intended category recorded before it runs. Commit messages and branch names are neutral (see below). | Every planned demo run failed on GitHub, and a check finds no category hint in any commit message, branch name or run title. |
+| C4 | **Packaging, tracing and regression tests** (redefined on 2026-12-22, see C4 decisions). A lockfile CI installs from, a Docker image and compose file, OpenTelemetry tracing (one trace per triage), and offline regression tests against banked phase A/B outputs. | CI installs from the lock and passes the regression tests (rules v1 on all 90 cases in both modes; hybrid v1 on six holdout cases on recorded Gemini answers). The image builds, compose answers `/health`, and one triage gives one trace. |
 | C5 | **Watching.** A failed run on the watched repository is triaged without a manual step, in the C2 hosting. | A new failing run on ci-triage-lab gets a record from the runner with no manual step after the push. |
 | C6 | **Phase C report.** What ran live, the cost, the failures, and the live cases, labelled and reported on their own. | The report's live results are in their own section and table, each live case's label was written before its diagnosis was read, and no live figure is pooled with phase A or phase B. |
 

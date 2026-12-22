@@ -23,6 +23,9 @@ service = ["fastapi==0.168.2", "uvicorn==0.58.0", "httpx==0.28.1"]
 # The phase C MCP server (ci_triage.mcpserver), on the official Python MCP SDK. Exact pin: 2.x changed the API from
 # 1.x (FastMCP is now MCPServer; the server uses the low-level Server). Its tests need no key and no network.
 mcp = ["mcp==2.4.0"]
+# Tracing (ci_triage.tracing, C4): the OpenTelemetry SDK, and OTLP/HTTP export for Jaeger. The API comes with fastapi
+# and mcp; these match its version. Without them, tracing is off and nothing else changes.
+otel = ["opentelemetry-sdk==1.46.2", "opentelemetry-exporter-otlp-proto-http==1.46.2"]
 # The D7 figure only (scripts/plot_d7.py); nothing in src/ or tests/ imports it.
 plot = ["matplotlib>=3.9"]
 

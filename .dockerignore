@@ -1,0 +1,20 @@
+# Only what the Dockerfile copies is needed. Secrets, local state and data never enter the build context.
+.env
+.env.*
+!.env.example
+.envrc
+.git
+.github
+.venv
+.pytest_cache
+**/__pycache__
+**/*.pyc
+lab
+results
+live-records
+traces
+reports
+docs
+tests
+scripts
+*.log

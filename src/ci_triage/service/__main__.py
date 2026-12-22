@@ -1,6 +1,8 @@
 """Run the webhook service: ``python -m ci_triage.service [--port 8080]``.
 
-It listens on 127.0.0.1 only; a cloudflared quick tunnel exposes it while demoing (C2 decision 2). It needs
+It listens on 127.0.0.1 by default; a cloudflared quick tunnel exposes it while demoing (C2 decision 2). In the
+Docker image it listens on 0.0.0.0 inside the container (``--host``), and docker compose publishes it on the host's
+127.0.0.1 only. It needs
 ``GITHUB_WEBHOOK_SECRET`` (it will not start without it), ``GITHUB_TOKEN`` (read-only) and ``GEMINI_API_KEY``.
 ``DRY_RUN`` defaults to 1 (print the comment, post nothing); posting (``DRY_RUN=0``) also needs
 ``GITHUB_WRITE_TOKEN``. Only whether each secret is set is printed. Console output is UTF-8 whatever the console's
@@ -39,15 +41,19 @@ def build(settings: Settings) -> Service:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m ci_triage.service", description=__doc__.split("\n\n")[0])
     parser.add_argument("--port", type=int, default=8080)
+    parser.add_argument("--host", default="127.0.0.1", help="address to listen on (the container: 0.0.0.0)")
     args = parser.parse_args(argv)
     utf8_console()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     settings = Settings.from_env()
+    from ci_triage.tracing import setup
+
+    print(f"traces: {setup('ci-triage-service') or 'off'}", file=sys.stderr)
     print(f"settings: {settings.describe()}, GEMINI_API_KEY set: {bool(os.environ.get('GEMINI_API_KEY'))}",
           file=sys.stderr)
     import uvicorn
 
-    uvicorn.run(create_app(build(settings)), host="127.0.0.1", port=args.port, log_level="info")
+    uvicorn.run(create_app(build(settings)), host=args.host, port=args.port, log_level="info")
     return 0
 
 

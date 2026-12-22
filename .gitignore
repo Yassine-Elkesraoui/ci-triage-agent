@@ -224,3 +224,6 @@ results/
 
 # Phase C service records (ci_triage.service); local only
 live-records/
+
+# Phase C traces (ci_triage.tracing); local only
+traces/

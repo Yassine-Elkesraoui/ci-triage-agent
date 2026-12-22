@@ -1,0 +1,47 @@
+# The phase C service, the MCP server and, optionally, Jaeger (C4). Secrets come from .env (gitignored; see
+# .env.example) at run time, never from the image. ENV_FILE picks another file (the C4 health check uses one with
+# placeholder values).
+#
+#   docker compose up -d service                               # http://127.0.0.1:8080/health
+#   docker compose run --rm -T mcp                             # MCP over stdio, live
+#   docker compose run --rm -T mcp --source replay --case inj-061 --no-diagnose
+#   docker compose --profile jaeger up -d                      # plus Jaeger: http://127.0.0.1:16686
+services:
+  service:
+    build: .
+    image: ci-triage-agent:c4
+    env_file: ${ENV_FILE:-.env}
+    environment:
+      TRACE_FILE: /app/traces/ci-triage-service.jsonl
+    ports:
+      - "127.0.0.1:8080:8080"  # the host's loopback only, as when it runs without Docker
+    volumes:
+      - ./live-records:/app/live-records
+      - ./traces:/app/traces
+      # The model's daily cap is counted in results/llm_call_ledger.json, shared with the host's runners (C2
+      # decision 1). The ledger is rewritten by replacing the file, so its directory is mounted.
+      - ./results:/app/results
+    restart: unless-stopped
+
+  mcp:
+    image: ci-triage-agent:c4
+    build: .
+    profiles: ["mcp"]
+    env_file: ${ENV_FILE:-.env}
+    environment:
+      TRACE_FILE: /app/traces/ci-triage-mcp.jsonl
+    stdin_open: true
+    entrypoint: ["python", "-m", "ci_triage.mcpserver"]
+    command: ["--source", "live"]
+    volumes:
+      - ./traces:/app/traces
+      - ./results:/app/results
+      # The replay reads the lab submodule's git history: the work tree and its git directory, read-only.
+      - ./lab:/app/lab:ro
+      - ./.git/modules/lab:/app/.git/modules/lab:ro
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0  # Jaeger v2: takes OTLP on 4317/4318 by default
+    profiles: ["jaeger"]
+    ports:
+      - "127.0.0.1:16686:16686"  # the UI

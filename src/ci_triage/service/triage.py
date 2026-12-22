@@ -24,6 +24,7 @@ from ci_triage.service.comment import grounded
 from ci_triage.service.events import TriageRequest
 from ci_triage.service.records import TriageRecord
 from ci_triage.tools import Mode, make_toolkit
+from ci_triage.tracing import set_attributes, set_error, span, traced_hybrid
 
 AGENT_CONFIG = REPO_ROOT / "configs" / "agent_v2.toml"
 LIVE_MODE = Mode.LOG_ONLY  # C2 decision 3
@@ -61,6 +62,14 @@ class Triager:
         self.loaded = loaded or hybrid.agent.loaded
 
     def run(self, request: TriageRequest, received_at: str | None = None) -> TriageRecord:
+        """One triage, as one trace (``tracing``): its root span, or a child of the service's."""
+        with span("triage", **{"ci_triage.repo": request.repo, "ci_triage.run_id": request.run_id,
+                               "ci_triage.attempt": request.attempt, "ci_triage.mode": LIVE_MODE.value}) as s:
+            record = self._run(request, received_at)
+            trace_record(s, record)
+            return record
+
+    def _run(self, request: TriageRequest, received_at: str | None = None) -> TriageRecord:
         record = TriageRecord(repo=request.repo, run_id=request.run_id, attempt=request.attempt,
                               head_sha=request.head_sha, delivery=request.delivery, mode=LIVE_MODE.value,
                               received_at=received_at or now(), started_at=now(),
@@ -75,7 +84,7 @@ class Triager:
             if source.target.head_sha != request.head_sha:
                 record.errors.append(f"the run's head sha is now {source.target.head_sha}, not the event's")
             toolkit = make_toolkit(source, source.target.head_sha, LIVE_MODE)
-            outcome = self.hybrid.run(CaseView(run_id=request.run_id), toolkit)
+            outcome = traced_hybrid(self.hybrid).run(CaseView(run_id=request.run_id), toolkit)
             self._fill(record, outcome, toolkit)
         except DailyCapReached as error:
             record.status = "cap_reached"
@@ -110,3 +119,14 @@ class Triager:
         record.status = "ok"
         record.diagnosis = outcome.diagnosis.model_dump(mode="json")
         record.grounded_quotes, record.quotes_left_out = grounded(outcome.diagnosis, toolkit.calls)
+
+
+def trace_record(s, record: TriageRecord) -> None:  # noqa: ANN001
+    """The triage's outcome on its root span."""
+    set_attributes(s, **{"ci_triage.status": record.status, "ci_triage.decided_by": record.decided_by,
+                         "ci_triage.rule": record.rule, "ci_triage.category": (record.diagnosis or {}).get("category"),
+                         "ci_triage.model_calls": len(record.model_calls), "gen_ai.usage.input_tokens": record.tokens_in,
+                         "gen_ai.usage.output_tokens": record.tokens_out, "ci_triage.tool_calls": len(record.tool_calls),
+                         "ci_triage.github_requests": record.github_requests, "ci_triage.wall_time_s": record.wall_time_s})
+    if record.status not in ("ok", "no_diagnosis"):
+        set_error(s, record.status)

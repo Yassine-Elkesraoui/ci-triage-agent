@@ -37,6 +37,16 @@ from ci_triage.tools import TOOLS, Mode, make_toolkit
 from ci_triage.tools.modes import LOG_ONLY_REASON, LOG_ONLY_REMOVED
 
 V2 = load_agent_config(REPO_ROOT / "configs" / "agent_v2.toml")
+
+
+def _child_env() -> dict[str, str]:
+    """A stdio child's environment: the SDK's safe default, with tracing off so no test writes to traces/."""
+    from mcp.client.stdio import get_default_environment
+
+    return {**get_default_environment(), "TRACING": "0"}
+
+
+CHILD_ENV = _child_env()
 LIVE_CASE = next(case for case in ALL_CASES if case.case_id == CASE_ID)  # inj-086, the recorded live responses
 FALLBACK_CASE = next(case for case in HOLDOUT_CASES if case.case_id == "inj-061")  # rules v1 fall back (rule 7)
 RULES_CASE = next(case for case in HOLDOUT_CASES if case.case_id == "inj-071")  # rules v1 decide (rule 4)
@@ -391,6 +401,56 @@ def test_the_model_client_is_built_only_when_agent_v2_runs(monkeypatch):
         lazy.can_force_tool_call  # noqa: B018 - the first use builds the client, which needs the key
 
 
+# -- without diagnose_run (C5) ----------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("source", ["replay", "live"])
+def test_without_diagnose_run_it_is_neither_listed_nor_callable(source):
+    from mcp.client import Client
+
+    if source == "replay":
+        backend, cassette = ReplayBackend(FALLBACK_CASE, LAB, hybrid=scripted_hybrid()), None
+        args = {"repo": REPLAY_REPO, "run_id": FALLBACK_CASE.eval_run_id}
+    else:
+        backend, cassette = live_backend()
+        args = {"repo": LAB_REPO, "run_id": LIVE_CASE.eval_run_id}
+
+    async def main():
+        async with Client(build_server(backend, diagnose=False)) as client:
+            tools = (await client.list_tools()).tools
+            answer = await client.call_tool(DIAGNOSE_RUN, args)
+            unknown = await client.call_tool("no_such_tool", {})
+            return tools, answer, unknown, client.instructions
+
+    tools, answer, unknown, instructions = anyio.run(main)
+    names = [t.name for t in tools]
+    assert DIAGNOSE_RUN not in names and len(names) == 6
+    assert DIAGNOSE_RUN not in instructions and "hybrid" not in instructions
+    assert not any(DIAGNOSE_RUN in t.description for t in tools)
+    refusal = parsed(answer)
+    assert not answer.is_error and refusal["available"] is False and refusal["reason"].startswith("unknown tool")
+    if source == "replay":  # the toolkit's own answer to any unknown tool
+        assert refusal["reason"] == parsed(unknown)["reason"]
+    if cassette is not None:
+        assert cassette.sent == []  # nothing was read for it
+
+
+def test_the_no_diagnose_option_over_stdio(monkeypatch):
+    from mcp import StdioServerParameters
+    from mcp.client import Client
+
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    params = StdioServerParameters(command=sys.executable, cwd=str(REPO_ROOT), env=CHILD_ENV, args=[
+        "-m", "ci_triage.mcpserver", "--source", "replay", "--case", "inj-061", "--no-diagnose"])
+
+    async def main():
+        async with Client(params) as client:
+            return [t.name for t in (await client.list_tools()).tools]
+
+    names = anyio.run(main)
+    assert DIAGNOSE_RUN not in names and len(names) == 6
+
+
 # -- the process, and the import rule -------------------------------------------------------------------------------
 
 
@@ -400,7 +460,7 @@ def test_the_server_runs_over_stdio(monkeypatch):
     from mcp.client import Client
 
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
-    params = StdioServerParameters(command=sys.executable, cwd=str(REPO_ROOT),
+    params = StdioServerParameters(command=sys.executable, cwd=str(REPO_ROOT), env=CHILD_ENV,
                                    args=["-m", "ci_triage.mcpserver", "--source", "replay", "--case", "inj-061"])
 
     async def main():

@@ -51,8 +51,9 @@ from ci_triage.service import comment as comment_mod
 from ci_triage.service.events import TriageRequest
 from ci_triage.service.records import TriageRecord, scrub
 from ci_triage.service.settings import LEDGER_FILE, secret_values
-from ci_triage.service.triage import AGENT_CONFIG, LIVE_MODE, Triager, gemini_caller, now
+from ci_triage.service.triage import AGENT_CONFIG, LIVE_MODE, Triager, gemini_caller, now, trace_record
 from ci_triage.tools import Toolkit, make_toolkit
+from ci_triage.tracing import span, traced_hybrid
 
 DIAGNOSE_RUN = "diagnose_run"
 REPLAY_REPO = "example-org/app"  # the replay's neutral identity (redaction rule 4)
@@ -81,6 +82,7 @@ class ToolError(Exception):
 class Backend(Protocol):
     source: str  # "live" or "replay"
     instructions: str
+    instructions_without_diagnose: str  # the same, for a server without diagnose_run
 
     def tool_definitions(self) -> list[dict[str, Any]]:
         """The tools besides ``diagnose_run``: name, description, input JSON schema."""
@@ -180,11 +182,13 @@ class LiveBackend:
         watched = ", ".join(policy.repo for policy in self.policies.values()) or "none"
         self.instructions = (
             "Read-only CI triage tools over live GitHub Actions runs, in log-only mode: the tools agent v2 uses, "
-            "with its limits. Watched repositories: " + watched + ". Every tool but diagnose_run takes repo "
-            "(owner/name) and triage_run_id, the failed run under triage; get_file reads only that run's commit. "
-            "Some paths are blocked per repository, and owner and repository names are neutralised in results. "
-            "diagnose_run runs hybrid v1 on one run and posts nothing."
+            "with its limits. Watched repositories: " + watched + ". The tools take repo (owner/name) and "
+            "triage_run_id, the failed run under triage; get_file reads only that run's commit. "
+            "Some paths are blocked per repository, and owner and repository names are neutralised in results."
         )
+        self.instructions_without_diagnose = self.instructions
+        self.instructions += (" diagnose_run takes repo and run_id instead: it runs hybrid v1 on that run and posts "
+                              "nothing.")
 
     @property
     def hybrid(self) -> HybridPredictor:
@@ -262,9 +266,10 @@ class ReplayBackend:
         self.instructions = (
             f"Read-only CI triage tools over a replay of one failed GitHub Actions run: run {self.run_id} of "
             f"{REPLAY_REPO}, in log-only mode, as GitHub looked when that run finished. These are the tools "
-            "agent v2 uses, with its limits; get_file reads only the run's commit. diagnose_run runs hybrid v1 on "
-            "that run and posts nothing."
+            "agent v2 uses, with its limits; get_file reads only the run's commit."
         )
+        self.instructions_without_diagnose = self.instructions
+        self.instructions += " diagnose_run runs hybrid v1 on that run and posts nothing."
 
     @property
     def hybrid(self) -> HybridPredictor:
@@ -286,6 +291,13 @@ class ReplayBackend:
             raise ToolError(f"this replay serves {REPLAY_REPO} only")
         if _int(run_id, "run_id") != self.run_id:
             raise ToolError(f"this replay serves run {self.run_id} only")
+        with span("triage", **{"ci_triage.source": "replay", "ci_triage.run_id": self.run_id,
+                               "ci_triage.mode": LIVE_MODE.value}) as s:
+            record = self._diagnose()
+            trace_record(s, record)
+        return json.loads(scrubbed(json.dumps(finish(record, self.source))))
+
+    def _diagnose(self) -> TriageRecord:
         loaded = self.hybrid.agent.loaded
         record = TriageRecord(repo=REPLAY_REPO, run_id=self.run_id, attempt=1, head_sha=self._case.eval_commit,
                               mode=LIVE_MODE.value, received_at=now(), started_at=now(),
@@ -295,7 +307,7 @@ class ReplayBackend:
         start = time.perf_counter()
         toolkit = self._new_toolkit()
         try:
-            outcome = self.hybrid.run(CaseView(run_id=self.run_id), toolkit)
+            outcome = traced_hybrid(self.hybrid).run(CaseView(run_id=self.run_id), toolkit)
             Triager._fill(record, outcome, toolkit)  # noqa: SLF001 - the service's own record filling
         except Exception as error:  # noqa: BLE001 - the server keeps running; the result says what broke
             record.status = "cap_reached" if isinstance(error, DailyCapReached) else "error"
@@ -303,7 +315,7 @@ class ReplayBackend:
         record.tool_calls = [call.model_dump(mode="json") for call in toolkit.calls]
         record.wall_time_s = round(time.perf_counter() - start, 3)
         record.finished_at = now()
-        return json.loads(scrubbed(json.dumps(finish(record, self.source))))
+        return record
 
 
 # -- helpers --------------------------------------------------------------------------------------------------------
