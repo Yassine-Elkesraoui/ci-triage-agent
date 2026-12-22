@@ -10,7 +10,9 @@
   before the request goes upstream, so the server, which only sees that turn's tool calls after its answer, reads
   the right number;
 - asks the harness (``gate``) before sending a new turn: a turn the protocol does not allow is answered 503 here
-  and never reaches the model.
+  and never reaches the model;
+- with ``refuse_other_messages``, answers 503 to any other model request (one without the server's tools): if
+  the server failed to start, the bundle never reaches the model without its tools.
 
 Its log stays local (it holds account and session ids). Only the response is streamed back, decompressed:
 the request asks the upstream for an uncompressed answer, so the log holds the text Claude Code received.
@@ -46,10 +48,13 @@ def is_turn(path: str, body: Any, tool_prefix: str) -> bool:
 class RecordingProxy:
     def __init__(self, log_path: Path, turn_path: Path | None = None, *, upstream: str = UPSTREAM,
                  tool_prefix: str = "mcp__triage__", timeout_s: float = 600.0,
-                 gate: Callable[[int], bool] | None = None) -> None:
+                 gate: Callable[[int], bool] | None = None, refuse_other_messages: bool = False) -> None:
         self.log_path, self.turn_path = Path(log_path), turn_path
         self.gate = gate  # called with each new turn's number; False: the turn is not sent upstream
         self.refused: list[int] = []
+        # a model request that does not offer the C5 server's tools never reaches the model (a setup fault)
+        self.refuse_other_messages = refuse_other_messages
+        self.refused_other = 0
         self._last_turn_key: str | None = None
         target = urllib.parse.urlsplit(upstream)
         self.scheme, self.host, self.port = target.scheme, target.hostname, target.port
@@ -127,8 +132,13 @@ class RecordingProxy:
         with self._lock:
             self.exchanges += 1
             seq = self.exchanges
-        if turn is not None and not retry and self.gate is not None and not self.gate(turn):
-            self.refused.append(turn)
+        other = (turn is None and self.refuse_other_messages and handler.command == "POST"
+                 and urllib.parse.urlsplit(handler.path).path.rstrip("/").endswith("/v1/messages"))
+        if other or (turn is not None and not retry and self.gate is not None and not self.gate(turn)):
+            if other:
+                self.refused_other += 1
+            else:
+                self.refused.append(turn)
             self._write({"seq": seq, "turn": turn, "method": handler.command, "path": handler.path,
                          "start": round(start, 3), "request": body, "status": 503, "refused": True,
                          "end": round(time.time(), 3), "response": ""})

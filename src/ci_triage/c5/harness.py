@@ -143,8 +143,8 @@ class Folders:
 
 def make_folders(case_id: str, local_root: Path, run_root: Path = RUN_ROOT) -> Folders:
     """New random folders; only ``private/case`` names the case."""
-    run = run_root / secrets.token_hex(6)
-    private = Path(local_root) / secrets.token_hex(6)
+    run = Path(run_root).resolve() / secrets.token_hex(6)
+    private = Path(local_root).resolve() / secrets.token_hex(6)  # absolute: the server runs in the session's folder
     for path in (run / "work", run / "config", run / "home", run / "tmp", private):
         path.mkdir(parents=True, exist_ok=False)
     (private / CASE_FILE).write_text(case_id, encoding="utf-8")
@@ -219,6 +219,7 @@ class Session:
     ended: float = 0.0
     exit_code: int | None = None
     ended_by_harness: str | None = None
+    server_status: str | None = None  # the MCP server's status in the init event
     result: dict[str, Any] | None = None
     first_turn: int = 0
     last_turn: int = 0
@@ -241,6 +242,7 @@ class CaseRun:
     search_turns: int = SEARCH_TURNS
     gate_limit: int | None = None  # the last search turn the request log lets through (None: no gate limit)
     use_proxy: bool = True
+    run_root: Path = RUN_ROOT
     sessions: list[Session] = field(default_factory=list)
 
 
@@ -276,6 +278,9 @@ def run_session(run: CaseRun, folders: Folders, proxy: RecordingProxy | None, to
                 event = json.loads(raw.decode("utf-8"))
             except ValueError:
                 continue
+            if event.get("type") == "system" and event.get("subtype") == "init":
+                session.server_status = next((s.get("status") for s in event.get("mcp_servers") or []
+                                              if s.get("name") == SERVER), "missing")
             if event.get("type") == "result":
                 session.result = {k: event.get(k) for k in ("subtype", "num_turns", "total_cost_usd", "is_error",
                                                             "duration_ms", "duration_api_ms", "usage")}
@@ -313,7 +318,7 @@ def run_case(run: CaseRun, *, harness_log: Path, local_root: Path) -> dict[str, 
     bundle, _ = agent_v2_bundle(case, lab, loaded)
     run.out.mkdir(parents=True, exist_ok=False)
     (run.out / "local").mkdir()
-    folders = make_folders(run.case_id, local_root)
+    folders = make_folders(run.case_id, local_root, run_root=run.run_root)
     problems = ancestor_problems(folders.work) + [str(p) for p in folders.config.iterdir()]
     if problems:
         shutil.rmtree(folders.run, ignore_errors=True)
@@ -340,7 +345,8 @@ def run_case(run: CaseRun, *, harness_log: Path, local_root: Path) -> dict[str, 
 
     proxy = None
     if run.use_proxy:
-        proxy = RecordingProxy(run.out / "local" / "requests.jsonl", state_dir / TURN_FILE, gate=gate)
+        proxy = RecordingProxy(run.out / "local" / "requests.jsonl", state_dir / TURN_FILE, gate=gate,
+                               refuse_other_messages=True)
         proxy.start()
     session_id = str(uuid.uuid4())
     prompt = loaded.prompt
@@ -348,11 +354,19 @@ def run_case(run: CaseRun, *, harness_log: Path, local_root: Path) -> dict[str, 
         search = run_session(run, folders, proxy, token, system=prompt.system, prompt=bundle, prompt_kind="bundle",
                              max_turns=run.search_turns, session_id=session_id, resume=False, answer_only=False,
                              label="1-search")
+        if search.server_status != "connected":  # a setup fault: no resume, the case stops here
+            mark_invalid_output(state_dir, f"setup fault: the MCP server is {search.server_status}")
         for attempt in range(3):  # the answer turn, then at most the repair
             state = read_state(state_dir)
             if state["outcome"] is not None:
                 break
             last = run.sessions[-1]
+            if last.prompt_kind == "repair":  # the repair was the case's last chance
+                mark_invalid_output(state_dir, "no valid answer after the repair")
+                break
+            if last.server_status != "connected":
+                mark_invalid_output(state_dir, f"setup fault: the MCP server is {last.server_status}")
+                break
             subtype = (last.result or {}).get("subtype")
             next_turn = (proxy.turns if proxy is not None else last.last_turn) + 1
             if state["repair_pending"]:  # an invalid submission on the last turn of the session

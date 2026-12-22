@@ -249,6 +249,24 @@ def test_the_request_log_forwards_everything_and_writes_no_header(tmp_path):
     assert checks.token_count([tmp_path / "requests.jsonl"], secret) == 0
 
 
+def test_a_model_request_without_the_servers_tools_can_be_refused(tmp_path):
+    upstream = Upstream()
+    proxy = RecordingProxy(tmp_path / "requests.jsonl", tmp_path / "turn", upstream=upstream.url,
+                           refuse_other_messages=True)
+    port = proxy.start()
+    status, _ = post(port, {"model": "claude-opus-5-5", "messages": [{"role": "user", "content": "bundle"}]})
+    ok, _ = post(port, turn_body([{"role": "user", "content": "bundle"}]))
+    proxy.stop()
+    assert (status, ok) == (503, 200) and proxy.refused_other == 1 and len(upstream.seen) == 1
+
+
+def test_folders_are_absolute_whatever_the_output_folder_is_given_as(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    folders = harness.make_folders(CASE_ID, Path("local"), run_root=Path("c5"))
+    assert folders.private.is_absolute() and folders.run.is_absolute()
+    assert str(folders.private) in json.dumps(harness.mcp_config(folders, answer_only=False, dev=False)).replace("\\\\", "\\")
+
+
 def test_turns_are_counted_retries_are_not_and_the_gate_can_refuse(tmp_path):
     upstream = Upstream()
     allowed = {1, 2}
@@ -439,6 +457,48 @@ def test_instructions_or_settings_in_a_parent_folder_are_found(tmp_path):
     assert not [p for p in harness.ancestor_problems(work) if str(tmp_path) in p]
     (tmp_path / "a" / "CLAUDE.md").write_text("x")
     assert [p for p in harness.ancestor_problems(work) if p.endswith("CLAUDE.md")]
+
+
+def fake_sessions(monkeypatch, plan):
+    """Stand in for Claude Code: each session ends as ``plan`` says (server status, result subtype)."""
+    started = []
+
+    def run_session(run, folders, proxy, token, *, prompt_kind, label, **kw):
+        status, subtype = plan[len(started)]
+        session = harness.Session(label, prompt_kind, kw["max_turns"], run.out / f"transcript-{label}.jsonl")
+        session.server_status, session.result = status, {"subtype": subtype}
+        session.transcript.write_text("", encoding="utf-8")
+        started.append(prompt_kind)
+        run.sessions.append(session)
+        return session
+
+    monkeypatch.setattr(harness, "run_session", run_session)
+    monkeypatch.setattr(harness, "read_token", lambda: "not-a-token")
+    monkeypatch.setattr(harness, "ancestor_problems", lambda folder: [])
+    return started
+
+
+def test_a_server_that_did_not_connect_stops_the_case_with_no_resume(tmp_path, monkeypatch):
+    started = fake_sessions(monkeypatch, [("failed", "success")])
+    run = harness.CaseRun("inj-001", dev=True, out=tmp_path / "out", use_proxy=False, run_root=tmp_path / "c5")
+    result = harness.run_case(run, harness_log=tmp_path / "harness.log", local_root=tmp_path / "private")
+    assert started == ["bundle"] and result["answer"]["status"] == "invalid_output"
+    assert "setup fault" in result["answer"]["ended_by"]
+
+
+def test_the_repair_is_used_once(tmp_path, monkeypatch):
+    started = fake_sessions(monkeypatch, [("connected", "success"), ("connected", "success"), ("connected", "success")])
+    run = harness.CaseRun("inj-001", dev=True, out=tmp_path / "out", use_proxy=False, run_root=tmp_path / "c5")
+    result = harness.run_case(run, harness_log=tmp_path / "harness.log", local_root=tmp_path / "private")
+    assert started == ["bundle", "repair"] and result["answer"]["status"] == "invalid_output"
+
+
+def test_the_turn_limit_leads_to_one_answer_turn(tmp_path, monkeypatch):
+    started = fake_sessions(monkeypatch, [("connected", "error_max_turns"), ("connected", "error_max_turns")])
+    run = harness.CaseRun("inj-001", dev=True, out=tmp_path / "out", use_proxy=False, run_root=tmp_path / "c5")
+    result = harness.run_case(run, harness_log=tmp_path / "harness.log", local_root=tmp_path / "private")
+    assert started == ["bundle", "final_turn"] and result["answer"]["status"] == "invalid_output"
+    assert run.sessions[1].max_turns == 2  # the answer turn, and its repair if needed
 
 
 def test_holdout_runs_are_refused_in_this_build():

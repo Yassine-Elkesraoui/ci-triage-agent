@@ -91,6 +91,7 @@ def dry_run(out: Path, claude: str) -> dict[str, Any]:
     print(f"C5_CLAUDE_OAUTH_TOKEN set: {bool(token)}", file=sys.stderr)
     if not token:
         raise SystemExit(1)
+    out = out.resolve()
     if out.exists():
         raise SystemExit(f"{out} exists; give a new --out")
     out.mkdir(parents=True)
