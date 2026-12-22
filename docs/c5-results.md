@@ -413,6 +413,58 @@ covers inj-084. inj-082, the timeout case Claude Code got right, is given for re
   inj-085.
 - Its root causes say the step exceeded its 3-minute limit. inj-085 adds "likely due to a hanging test".
 
+### E4. The four timeout misses beside the injected change
+
+**What the lab records:** each injection's own record (`lab/injections/specs/<case>.json`: its description,
+its family and its target file). The lab labels all four `timeout`. In each record, `expected_failing_tests`
+is empty, and the notes say the step is killed at 3 minutes.
+
+**What Claude Code gave:** its root cause and suspect file are from its recorded answer.
+
+| case | the injection (lab record) | target file | Claude Code: category, root cause (short) | suspect file | mechanism matches | file matches |
+|---|---|---|---|---|---|---|
+| inj-081 | "/health takes the metadata lock and then calls read_root, which takes it again" (a deadlock) | `api/main.py` | real_regression: the /health handler takes the non-reentrant `_metadata_lock`, then calls `read_root()`, which takes it again | `api/main.py` | yes | yes |
+| inj-083 | "smoke step waits for an API on 127.0.0.1:8000 that nothing starts" (polling for a local service that never starts) | `.github/workflows/ci.yml` | environment: the step polls `/health`, and no step starts the API server | `.github/workflows/ci.yml` | yes | yes |
+| inj-084 | "GET / retries reading package metadata that does not exist, with no limit" (an unbounded retry loop) | `api/main.py` | real_regression: `read_root` loops forever, retrying `importlib.metadata.version("rag-chatbot-platform")` | `api/main.py` | yes | yes |
+| inj-085 | "chunk() checks every chunk against a backtracking sentence-end regex" (an algorithmic slowdown) | `api/services/chunking_service.py` | real_regression: a new check whose regex `(?:\w+\s?)+[.!?]$` backtracks | `api/services/chunking_service.py` | yes | yes |
+
+**Agent v2's prompt** (`prompts/agent_v2.md`) defines the categories it was asked to choose between as follows
+(verbatim):
+- "real_regression: A code change broke behaviour the tests assert. The fix is in the changed code."
+- "timeout: The job exceeded its time limit rather than failing an assertion."
+- "environment: Config or environment is wrong (env vars, pytest config, missing files). Code is correct."
+- "In real_regression, "code" means the application's own source code; build files, dependency pins,
+  test-runner configuration and the workflow belong to their own categories."
+
+On all four cases, the mechanism and the file Claude Code named match the injected change, and the category it
+chose is not the lab's `timeout`.
+
+### E5. A post-hoc composite: rules v1, then Claude Code (a hypothesis for a future holdout, not a result)
+
+This composite was chosen after seeing E1. Claude Code missed timeout cases, which rules v1 decides, and got
+the flaky cases right, which rules v1 leaves to its fallback.
+- It cannot be tested on this holdout, which shaped it. It would need a fresh holdout.
+- It is not a C5 result. No figure above changes.
+
+**How it is built.** The same way B4 built hybrid v1 from agent v2's answers (`combine_hybrid`,
+`predictors.hybrid.rules_decide`), from banked and frozen records only:
+- rules v1's banked log-only answer where its rules decide;
+- Claude Code's recorded answer where rules v1 falls back (rule 7).
+
+| | category | suspect file | decided by rules v1 | decided by the fallback |
+|---|---|---|---|---|
+| composite: rules v1, then Claude Code's recorded answers | 30/30 | 16/30 | 14 (rules 2, 3, 4; 14/14 right) | 16 (Claude Code, 16/16 right) |
+| the same, with void inj-073 scored wrong | 29/30 | 15/30 | 14 | 16 |
+| hybrid v1, Gemini, log-only (rules v1, then agent v2) | 25/30 | 13/30 | 14 | 16 (agent v2, 11/16 right) |
+
+**What the table rests on:**
+- **The 14 rule-decided cases** are the same in both: inj-071, inj-072, inj-074, inj-075, inj-081 to inj-090.
+  They include all five timeout cases and void inj-084.
+- **The 16 fallback cases** are inj-061 to inj-070, inj-073 and inj-076 to inj-080.
+- **The two differ** on 5 cases: inj-066 to inj-069 and inj-080. The composite is right and hybrid v1 is not.
+- **Suspect files:** rules v1 names no suspect file in log-only mode (0/14). The composite's suspect files all
+  come from the fallback.
+
 ## Reproducing
 
 ```text
