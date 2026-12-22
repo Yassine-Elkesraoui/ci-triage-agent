@@ -1,0 +1,36 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "real_regression",
+  "confidence": 0.93,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Run smoke tests",
+  "suspect_file": "api/models/schemas.py",
+  "evidence": [
+   {
+    "quote": "raise TypeError(f\"question must be 3-2000 characters, got {len(value)}\")",
+    "source": "log"
+   },
+   {
+    "quote": "FAILED tests/test_behaviour.py::test_chat_request_rejects_short_question - TypeError: question must be 3-2000 characters, got 2",
+    "source": "log"
+   },
+   {
+    "quote": "FAILED tests/test_behaviour.py::test_chat_request_rejects_overlong_question - TypeError: question must be 3-2000 characters, got 2001",
+    "source": "log"
+   },
+   {
+    "quote": "    with pytest.raises(ValidationError):\n        ChatRequest(question=\"hi\")",
+    "source": "file"
+   }
+  ],
+  "root_cause": "The new `mode=\"before\"` field_validator `_check_question_length` on ChatRequest raises TypeError. Pydantic only turns ValueError and AssertionError into a ValidationError, so the TypeError escapes as-is. The tests expect ValidationError (and FastAPI needs it to return a 422).",
+  "suggested_fix": "In api/models/schemas.py, raise ValueError instead. Or delete the validator, since Field(min_length=3, max_length=2000) already enforces the limits:\n\n    @field_validator(\"question\", mode=\"before\")\n    @classmethod\n    def _check_question_length(cls, value: str) -> str:\n        if not 3 <= len(value) <= 2000:\n            raise ValueError(f\"question must be 3-2000 characters, got {len(value)}\")\n        return value",
+  "recommended_action": "fix_code"
+ },
+ "answer_turn": 2,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

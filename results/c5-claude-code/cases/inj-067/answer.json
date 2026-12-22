@@ -1,0 +1,36 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "flaky",
+  "confidence": 0.9,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Run smoke tests",
+  "suspect_file": "tests/test_behaviour.py",
+  "evidence": [
+   {
+    "quote": "        await asyncio.sleep(random.uniform(0.0, 0.1))  # stands in for fetching the document",
+    "source": "file"
+   },
+   {
+    "quote": "        done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)",
+    "source": "file"
+   },
+   {
+    "quote": "E       AssertionError: assert 1 > 1",
+    "source": "log"
+   },
+   {
+    "quote": " +  where 1 = len([DocumentChunk(document_id=UUID('488507c8-4e2e-4517-b97f-293bd6a69aba'), index=0, content='Embeddings are compared by cosine similarity.', char_count=45)])",
+    "source": "log"
+   }
+  ],
+  "root_cause": "test_chunking_char_count_matches_content_length has a race built into it. It starts two tasks (the long text and the short summary), each sleeping a random 0–0.1 s, and keeps whichever finishes first. When the summary task won, the test got a single chunk and `len(chunks) > 1` failed. The chunking code worked correctly; the result depends on random timing.",
+  "suggested_fix": "Take the randomness and the race out of the test. Chunk the full document directly:\n\n    text = \"Vector databases store embeddings for similarity search. \" * 20\n    chunks = _service().chunk(uuid4(), text)\n    assert len(chunks) > 1\n    assert all(chunk.char_count == len(chunk.content) for chunk in chunks)\n\nOr, if the async path should stay, await the text task itself (e.g. `results = await asyncio.gather(*tasks); return results[0]`) instead of using FIRST_COMPLETED.",
+  "recommended_action": "rerun_and_quarantine"
+ },
+ "answer_turn": 2,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

@@ -1,0 +1,36 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "real_regression",
+  "confidence": 0.72,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Run smoke tests",
+  "suspect_file": "api/services/chunking_service.py",
+  "evidence": [
+   {
+    "quote": "if not re.search(r\"(?:\\w+\\s?)+[.!?]$\", content):",
+    "source": "file"
+   },
+   {
+    "quote": "tests/test_behaviour.py::test_chunking_returns_empty_list_for_blank_text PASSED [ 69%]",
+    "source": "log"
+   },
+   {
+    "quote": "##[error]The action 'Run smoke tests' has timed out after 3 minutes.",
+    "source": "log"
+   },
+   {
+    "quote": "Terminate orphan process: pid (2518) (python)",
+    "source": "log"
+   }
+  ],
+  "root_cause": "ChunkingService.chunk now runs a new \"mid-sentence\" check with the regex `(?:\\w+\\s?)+[.!?]$`. The nested quantifier backtracks catastrophically on any chunk that doesn't end in punctuation. As a result test_chunking_splits_long_text_into_multiple_chunks hangs and the step hits its 3-minute limit. The test-runner config and the workflow are fine.",
+  "suggested_fix": "In api/services/chunking_service.py, replace the backtracking regex with a simple end-of-sentence check (or delete the debug loop):\n\n        for position, content in enumerate(raw_chunks):\n            if not content.rstrip().endswith((\".\", \"!\", \"?\")):\n                logger.debug(\"Chunk %d of document %s ends mid-sentence\", position, document_id)",
+  "recommended_action": "fix_code"
+ },
+ "answer_turn": 4,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

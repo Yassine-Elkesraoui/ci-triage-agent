@@ -1,0 +1,36 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "flaky",
+  "confidence": 0.9,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Run smoke tests",
+  "suspect_file": "tests/test_behaviour.py",
+  "evidence": [
+   {
+    "quote": "    newest = drafts[max(drafts)]",
+    "source": "file"
+   },
+   {
+    "quote": "    drafts = {uuid4(): \"?\"}\n    drafts[uuid4()] = \"What is RAG?\"\n    # The newest draft is the one sent, and newer drafts get larger ids.",
+    "source": "file"
+   },
+   {
+    "quote": "E         String should have at least 3 characters [type=string_too_short, input_value='?', input_type=str]",
+    "source": "log"
+   },
+   {
+    "quote": "FAILED tests/test_behaviour.py::test_chat_request_accepts_valid_question - pydantic_core._pydantic_core.ValidationError: 1 validation error for ChatRequest",
+    "source": "log"
+   }
+  ],
+  "root_cause": "The test assumes the uuid4() created later is larger, but uuid4 values are random, so max(drafts) picks the '?' draft about half the time. ChatRequest then correctly rejects the 1-character question. The application code is fine; the test itself is nondeterministic.",
+  "suggested_fix": "Make the test deterministic, e.g. take the last inserted draft instead of the max UUID:\n    drafts = {uuid4(): \"?\"}\n    drafts[uuid4()] = \"What is RAG?\"\n    newest = list(drafts.values())[-1]\n    request = ChatRequest(question=newest)\nor simply `request = ChatRequest(question=\"What is RAG?\")`.",
+  "recommended_action": "rerun_and_quarantine"
+ },
+ "answer_turn": 2,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

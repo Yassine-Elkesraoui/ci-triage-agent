@@ -1,0 +1,36 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "real_regression",
+  "confidence": 0.92,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Run smoke tests",
+  "suspect_file": "api/main.py",
+  "evidence": [
+   {
+    "quote": "E       KeyError: 'status'",
+    "source": "log"
+   },
+   {
+    "quote": "FAILED tests/test_app.py::test_health_endpoint - KeyError: 'status'",
+    "source": "log"
+   },
+   {
+    "quote": "    return {\n        \"version\": settings.app_version,\n    }",
+    "source": "file"
+   },
+   {
+    "quote": "        A dictionary indicating the service is healthy, including\n        the current application version for traceability.",
+    "source": "file"
+   }
+  ],
+  "root_cause": "The /health handler in api/main.py no longer returns a \"status\" key. It now returns only {\"version\": ...}, so test_health_endpoint fails with KeyError: 'status'. The previous run on main passed, which fits a code change that dropped the key.",
+  "suggested_fix": "In api/main.py, health_check should return:\n    return {\n        \"status\": \"healthy\",\n        \"version\": settings.app_version,\n    }",
+  "recommended_action": "fix_code"
+ },
+ "answer_turn": 4,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

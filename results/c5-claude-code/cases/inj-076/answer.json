@@ -1,0 +1,32 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "environment",
+  "confidence": 0.95,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Run smoke tests",
+  "suspect_file": ".github/workflows/ci.yml",
+  "evidence": [
+   {
+    "quote": "/home/runner/work/_temp/7a717d10-79a8-4289-8126-bf2094d34526.sh: line 1: SMOKE_TEST_PATHS: SMOKE_TEST_PATHS is not set",
+    "source": "log"
+   },
+   {
+    "quote": "        run: python -m pytest \"${SMOKE_TEST_PATHS:?SMOKE_TEST_PATHS is not set}\" -v",
+    "source": "file"
+   },
+   {
+    "quote": "CLEAN IMPORT OK",
+    "source": "log"
+   }
+  ],
+  "root_cause": "The \"Run smoke tests\" step expands ${SMOKE_TEST_PATHS:?...}, but the workflow never defines SMOKE_TEST_PATHS (no env at the workflow, job or step level, and no repo variable is mapped in). Bash stopped with an error before pytest ever ran. The app code imports cleanly.",
+  "suggested_fix": "Define the variable in .github/workflows/ci.yml on the smoke test step (or at job level):\n\n      - name: Run smoke tests\n        timeout-minutes: 3\n        env:\n          SMOKE_TEST_PATHS: tests\n        run: python -m pytest \"${SMOKE_TEST_PATHS:?SMOKE_TEST_PATHS is not set}\" -v\n\n(or map a repo variable: `SMOKE_TEST_PATHS: ${{ vars.SMOKE_TEST_PATHS }}`, and make sure it is set)",
+  "recommended_action": "fix_config"
+ },
+ "answer_turn": 3,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

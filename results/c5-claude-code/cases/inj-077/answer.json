@@ -1,0 +1,32 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "environment",
+  "confidence": 0.85,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "App imports on a clean machine",
+  "suspect_file": ".github/workflows/ci.yml",
+  "evidence": [
+   {
+    "quote": "ModuleNotFoundError: No module named 'api'",
+    "source": "log"
+   },
+   {
+    "quote": "        working-directory: api",
+    "source": "file"
+   },
+   {
+    "quote": "        run: python -c \"from api.main import app; print('CLEAN IMPORT OK')\"",
+    "source": "file"
+   }
+  ],
+  "root_cause": "The import step runs with `working-directory: api`, so Python's cwd is inside the `api` package and the repo root, which holds the `api` package, is not on sys.path. That makes `from api.main import app` fail with ModuleNotFoundError. This is a workflow config error, not an application code bug.",
+  "suggested_fix": "Remove the `working-directory: api` line so the step runs from the repository root:\n\n      - name: App imports on a clean machine\n        run: python -c \"from api.main import app; print('CLEAN IMPORT OK')\"",
+  "recommended_action": "fix_config"
+ },
+ "answer_turn": 3,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

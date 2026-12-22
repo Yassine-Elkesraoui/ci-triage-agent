@@ -1,0 +1,36 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "real_regression",
+  "confidence": 0.93,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Run smoke tests",
+  "suspect_file": "api/main.py",
+  "evidence": [
+   {
+    "quote": "E       KeyError: 'status'",
+    "source": "log"
+   },
+   {
+    "quote": "        \"state\": \"running\",",
+    "source": "file"
+   },
+   {
+    "quote": "    assert body[\"status\"] == \"running\"",
+    "source": "file"
+   },
+   {
+    "quote": "FAILED tests/test_app.py::test_root_endpoint - KeyError: 'status'",
+    "source": "log"
+   }
+  ],
+  "root_cause": "The GET / handler (read_root) in api/main.py returns the key \"state\" where the test and the handler's own docstring expect \"status\". That makes body[\"status\"] raise KeyError in test_root_endpoint. The previous run on main passed, so the latest commit introduced this.",
+  "suggested_fix": "In api/main.py read_root, rename the key back:\n    return {\n        \"message\": f\"Welcome to the {settings.app_name}\",\n        \"status\": \"running\",\n        \"version\": settings.app_version,\n        \"environment\": settings.app_env,\n    }",
+  "recommended_action": "fix_code"
+ },
+ "answer_turn": 3,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

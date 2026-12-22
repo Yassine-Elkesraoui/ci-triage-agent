@@ -1,0 +1,36 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "real_regression",
+  "confidence": 0.9,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Run smoke tests",
+  "suspect_file": "api/main.py",
+  "evidence": [
+   {
+    "quote": "    with _metadata_lock:\n        return {\n            \"status\": \"healthy\",\n            \"version\": read_root()[\"version\"],\n        }",
+    "source": "file"
+   },
+   {
+    "quote": "_metadata_lock = threading.Lock()",
+    "source": "file"
+   },
+   {
+    "quote": "tests/test_app.py::test_root_endpoint PASSED                            [ 23%]\n##[error]The action 'Run smoke tests' has timed out after 3 minutes.",
+    "source": "log"
+   },
+   {
+    "quote": "Terminate orphan process: pid (2498) (python)",
+    "source": "log"
+   }
+  ],
+  "root_cause": "The /health handler in api/main.py takes the non-reentrant `threading.Lock` `_metadata_lock` and then calls `read_root()`, which tries to take the same lock again. The request deadlocks, so test_health_endpoint hangs until the 3-minute step timeout. Commit d6803aa failed the same way in both of its runs, and the commit run between them passed.",
+  "suggested_fix": "In api/main.py, don't take the lock twice. Either make it reentrant:\n`_metadata_lock = threading.RLock()`\nor have health_check skip the call to read_root():\n```\n@app.get(\"/health\", tags=[\"General\"])\ndef health_check() -> dict:\n    with _metadata_lock:\n        return {\n            \"status\": \"healthy\",\n            \"version\": settings.app_version,\n        }\n```",
+  "recommended_action": "fix_code"
+ },
+ "answer_turn": 4,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

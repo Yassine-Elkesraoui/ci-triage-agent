@@ -1,0 +1,36 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "build",
+  "confidence": 0.96,
+  "failing_job": "Docker image builds",
+  "failing_step": "Build image",
+  "suspect_file": "Dockerfile",
+  "evidence": [
+   {
+    "quote": "unable to find user appuser: no matching entries in passwd file",
+    "source": "log"
+   },
+   {
+    "quote": "USER appuser",
+    "source": "file"
+   },
+   {
+    "quote": "Dockerfile:30",
+    "source": "log"
+   },
+   {
+    "quote": "Docker image builds",
+    "source": "history"
+   }
+  ],
+  "root_cause": "The Dockerfile switches to `USER appuser` on line 25, but nothing ever creates that user in the python:3.11-slim image. The next RUN step (pip install) therefore fails with \"unable to find user appuser\". The Python smoke tests passed.",
+  "suggested_fix": "Create the user before switching to it, and do root-level installs first. For example, replace line 25 with:\n\nRUN useradd --create-home --uid 1000 appuser && chown -R appuser /app\nUSER appuser\n\nOr keep pip install / model download / mkdir running as root, then add `RUN useradd -m -u 1000 appuser && chown -R appuser /app` followed by `USER appuser` just before EXPOSE/CMD.",
+  "recommended_action": "fix_build"
+ },
+ "answer_turn": 2,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

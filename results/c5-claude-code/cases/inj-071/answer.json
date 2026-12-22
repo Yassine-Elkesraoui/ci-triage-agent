@@ -1,0 +1,36 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "dependency",
+  "confidence": 0.88,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Install dependencies",
+  "suspect_file": "requirements.txt",
+  "evidence": [
+   {
+    "quote": "ERROR: No matching distribution found for numpy==2.5.0",
+    "source": "log"
+   },
+   {
+    "quote": "2.5.0 Requires-Python >=3.12",
+    "source": "log"
+   },
+   {
+    "quote": "          python-version: \"3.11\"",
+    "source": "file"
+   },
+   {
+    "quote": "numpy==2.5.0",
+    "source": "file"
+   }
+  ],
+  "root_cause": "requirements.txt pins numpy==2.5.0, and that release needs Python >=3.12. The CI job runs Python 3.11, so pip finds no installable numpy 2.5.0 and the dependency install fails before any code or tests run.",
+  "suggested_fix": "In requirements.txt, pin a numpy version that supports Python 3.11, e.g.:\nnumpy==2.4.1\n(check it works with scipy 1.17.1, scikit-learn and torch). The other option is to raise the CI Python to `python-version: \"3.12\"` in .github/workflows/ci.yml, and in the Dockerfile too.",
+  "recommended_action": "fix_dependency"
+ },
+ "answer_turn": 2,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

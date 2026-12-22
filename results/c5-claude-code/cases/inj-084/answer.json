@@ -1,0 +1,36 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "real_regression",
+  "confidence": 0.8,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Run smoke tests",
+  "suspect_file": "api/main.py",
+  "evidence": [
+   {
+    "quote": "    while True:\n        try:\n            version = importlib.metadata.version(\"rag-chatbot-platform\")\n            break\n        except importlib.metadata.PackageNotFoundError:\n            time.sleep(1)  # metadata can lag behind a fresh install; try again",
+    "source": "file"
+   },
+   {
+    "quote": "tests/test_app.py::test_expected_routes_registered PASSED                [ 15%]\n##[error]The action 'Run smoke tests' has timed out after 3 minutes.",
+    "source": "log"
+   },
+   {
+    "quote": "run: pip install -r requirements.txt",
+    "source": "file"
+   },
+   {
+    "quote": "    response = client.get(\"/\")",
+    "source": "file"
+   }
+  ],
+  "root_cause": "The root endpoint `read_root` in api/main.py now loops forever, retrying `importlib.metadata.version(\"rag-chatbot-platform\")` with a 1-second sleep on every PackageNotFoundError. CI installs only requirements.txt and never installs the project as a package, so the version lookup can never succeed. `test_root_endpoint` hangs on GET / until the 3-minute step timeout kills the job.",
+  "suggested_fix": "Remove the retry loop in read_root and fall back to a default version, e.g.:\n\n    import importlib.metadata\n    try:\n        version = importlib.metadata.version(\"rag-chatbot-platform\")\n    except importlib.metadata.PackageNotFoundError:\n        version = settings.app_version",
+  "recommended_action": "fix_code"
+ },
+ "answer_turn": 3,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

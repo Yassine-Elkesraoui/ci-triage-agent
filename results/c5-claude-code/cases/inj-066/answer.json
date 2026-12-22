@@ -1,0 +1,40 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "flaky",
+  "confidence": 0.88,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Run smoke tests",
+  "suspect_file": "tests/test_behaviour.py",
+  "evidence": [
+   {
+    "quote": ">           assert all(chunk.document_id == document_id for chunk in chunks)\nE           assert False",
+    "source": "log"
+   },
+   {
+    "quote": "        await asyncio.sleep(random.uniform(0.0, 0.1))  # stands in for fetching the document",
+    "source": "file"
+   },
+   {
+    "quote": "        return [await next_done for next_done in asyncio.as_completed(tasks)]",
+    "source": "file"
+   },
+   {
+    "quote": "    for document_id, chunks in zip(document_ids, asyncio.run(chunk_all())):",
+    "source": "file"
+   },
+   {
+    "quote": "FAILED tests/test_behaviour.py::test_chunking_attaches_sequential_indexes_and_document_id - assert False",
+    "source": "log"
+   }
+  ],
+  "root_cause": "The test is non-deterministic. It sleeps a random amount for each document, then collects the results with asyncio.as_completed, which returns them in the order they finish, not the order they were started. Zipping those results with document_ids pairs chunks with the wrong id about half the time. The chunking code itself is fine.",
+  "suggested_fix": "Collect the results in input order using gather:\\n\\n    async def chunk_all():\\n        return await asyncio.gather(*(chunk_document(d) for d in document_ids))\\n\\n(or remove the random sleep).",
+  "recommended_action": "rerun_and_quarantine"
+ },
+ "answer_turn": 2,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

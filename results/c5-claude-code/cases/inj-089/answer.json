@@ -1,0 +1,36 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "build",
+  "confidence": 0.93,
+  "failing_job": "Docker image builds",
+  "failing_step": "Build image",
+  "suspect_file": ".dockerignore",
+  "evidence": [
+   {
+    "quote": "ERROR: failed to build: failed to solve: failed to compute cache key: failed to calculate checksum of ref wz61tryaj2gth9qdht1uqst4d::kfl11k1n6vp0s9zwd0fr6ud79: \"/requirements.txt\": not found",
+    "source": "log"
+   },
+   {
+    "quote": "*.txt",
+    "source": "file"
+   },
+   {
+    "quote": "COPY requirements.txt .",
+    "source": "file"
+   },
+   {
+    "quote": "Install dependencies",
+    "source": "history"
+   }
+  ],
+  "root_cause": "The `*.txt` pattern in .dockerignore leaves requirements.txt out of the Docker build context, so `COPY requirements.txt .` in the Dockerfile fails with \"not found\". The file is in the repo, since the smoke job ran `pip install -r requirements.txt` without trouble.",
+  "suggested_fix": "In .dockerignore, add an exception after the `*.txt` line so requirements.txt stays in the build context:\n```\n*.log\n*.txt\n!requirements.txt\n```",
+  "recommended_action": "fix_build"
+ },
+ "answer_turn": 2,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

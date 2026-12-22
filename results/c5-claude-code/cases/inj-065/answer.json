@@ -1,0 +1,36 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "real_regression",
+  "confidence": 0.95,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Run smoke tests",
+  "suspect_file": "api/models/schemas.py",
+  "evidence": [
+   {
+    "quote": "    @field_validator(\"question\", mode=\"wrap\")\n    @classmethod\n    def _tolerate_question_length(cls, value, handler):\n        try:\n            return handler(value)\n        except ValidationError:\n            # Do not reject a question over its length; the model copes.\n            return value",
+    "source": "file"
+   },
+   {
+    "quote": "FAILED tests/test_behaviour.py::test_chat_request_rejects_short_question - Failed: DID NOT RAISE <class 'pydantic_core._pydantic_core.ValidationError'>",
+    "source": "log"
+   },
+   {
+    "quote": "FAILED tests/test_behaviour.py::test_chat_request_rejects_overlong_question - Failed: DID NOT RAISE <class 'pydantic_core._pydantic_core.ValidationError'>",
+    "source": "log"
+   },
+   {
+    "quote": "        min_length=3,\n        max_length=2000,",
+    "source": "file"
+   }
+  ],
+  "root_cause": "ChatRequest gained a wrap-mode field_validator `_tolerate_question_length` on `question`. It catches the ValidationError raised by the min_length=3/max_length=2000 constraints and returns the raw value, so questions that are too short or too long are no longer rejected. That breaks the two schema-contract tests.",
+  "suggested_fix": "Remove the `_tolerate_question_length` wrap validator from ChatRequest in api/models/schemas.py so the Field constraints apply again:\\n\\n    question: str = Field(\\n        ...,\\n        min_length=3,\\n        max_length=2000,\\n        description=\\\"The user's question to the AI. Must be 3-2000 characters.\\\",\\n        examples=[\\\"What is Retrieval-Augmented Generation?\\\"],\\n    )\\n\\n(and drop the now-unused `ValidationError, field_validator` imports).",
+  "recommended_action": "fix_code"
+ },
+ "answer_turn": 3,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

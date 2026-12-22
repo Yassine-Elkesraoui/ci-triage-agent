@@ -1,0 +1,40 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "timeout",
+  "confidence": 0.8,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Run smoke tests",
+  "suspect_file": "tests/test_app.py",
+  "evidence": [
+   {
+    "quote": "##[error]The action 'Run smoke tests' has timed out after 3 minutes.",
+    "source": "log"
+   },
+   {
+    "quote": "tests/test_app.py::test_app_constructs PASSED                            [  7%]",
+    "source": "log"
+   },
+   {
+    "quote": "    child = subprocess.Popen([sys.executable, \"-\"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)\n    child.stdin.write(b\"from api.main import app\\nprint(sorted({r.path for r in app.routes}))\\n\")\n    child.stdin.flush()\n    assert child.wait() == 0",
+    "source": "file"
+   },
+   {
+    "quote": "Terminate orphan process: pid (2521) (python)",
+    "source": "log"
+   },
+   {
+    "quote": "timeout-minutes: 3",
+    "source": "file"
+   }
+  ],
+  "root_cause": "test_expected_routes_registered starts `python -` and writes the script to its stdin but never closes the pipe. The child keeps waiting for EOF and `child.wait()` never returns, so the step hits its 3-minute timeout. The child also leaves an orphan python process behind. Commit d3f09f4 hung this way on both runs it got (317 and 319).",
+  "suggested_fix": "In tests/test_app.py, send the input and close stdin with communicate, and set a timeout:\n\n    child = subprocess.Popen([sys.executable, \"-\"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)\n    out, _ = child.communicate(b\"from api.main import app\\nprint(sorted({r.path for r in app.routes}))\\n\", timeout=60)\n    assert child.returncode == 0",
+  "recommended_action": "investigate_timeout"
+ },
+ "answer_turn": 3,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

@@ -1,0 +1,36 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "real_regression",
+  "confidence": 0.9,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Run smoke tests",
+  "suspect_file": "api/models/document_schemas.py",
+  "evidence": [
+   {
+    "quote": "FAILED tests/test_behaviour.py::test_chunking_char_count_matches_content_length - AttributeError: 'DocumentChunk' object has no attribute 'char_count'",
+    "source": "log"
+   },
+   {
+    "quote": "    length: int = Field(..., gt=0, validation_alias=\"char_count\", description=\"Length of the chunk content in characters.\")",
+    "source": "file"
+   },
+   {
+    "quote": "    assert all(chunk.char_count == len(chunk.content) for chunk in chunks)",
+    "source": "file"
+   },
+   {
+    "quote": "========================= 1 failed, 12 passed in 5.62s =========================",
+    "source": "log"
+   }
+  ],
+  "root_cause": "The `DocumentChunk.char_count` field was renamed to `length`, and `char_count` was kept only as a `validation_alias`. Input can still use `char_count`, but the model no longer has a `char_count` attribute, so `chunk.char_count` raises AttributeError. Commit 2d710d7 failed the same way in both of its runs (207 and 209), while b980783 passed (208).",
+  "suggested_fix": "Put the attribute name back in api/models/document_schemas.py:\n\n    char_count: int = Field(..., gt=0, description=\"Length of the chunk content in characters.\")\n\n(Also update anything that now uses `.length`, such as the chunking service, to use `.char_count`.)",
+  "recommended_action": "fix_code"
+ },
+ "answer_turn": 4,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

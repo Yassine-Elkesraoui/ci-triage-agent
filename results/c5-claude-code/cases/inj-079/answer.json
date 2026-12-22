@@ -1,0 +1,36 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "environment",
+  "confidence": 0.85,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Summarise evaluation results",
+  "suspect_file": ".github/workflows/ci.yml",
+  "evidence": [
+   {
+    "quote": "/home/runner/work/_temp/6fd7e10e-447a-4ff9-96c3-f5c1dcc108f1.sh: line 1: ./stats.py: Permission denied",
+    "source": "log"
+   },
+   {
+    "quote": "##[error]Process completed with exit code 126.",
+    "source": "log"
+   },
+   {
+    "quote": "        run: ./stats.py",
+    "source": "file"
+   },
+   {
+    "quote": "============================== 13 passed in 4.31s ==============================",
+    "source": "log"
+   }
+  ],
+  "root_cause": "All 13 tests passed. The run failed afterwards, when the workflow tried to run ./stats.py directly. The file doesn't have the execute bit set in the repository, so bash refused with \"Permission denied\" (exit code 126). The application code is not at fault.",
+  "suggested_fix": "Run the script with the interpreter in .github/workflows/ci.yml:\n      - name: Summarise evaluation results\n        run: python stats.py\n(Or set the execute bit with `git update-index --chmod=+x stats.py` and make sure it starts with a `#!/usr/bin/env python3` shebang.)",
+  "recommended_action": "fix_config"
+ },
+ "answer_turn": 2,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

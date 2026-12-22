@@ -1,0 +1,32 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "build",
+  "confidence": 0.95,
+  "failing_job": "Docker image builds",
+  "failing_step": "Build image",
+  "suspect_file": "Dockerfile",
+  "evidence": [
+   {
+    "quote": "ERROR: failed to build: failed to solve: failed to parse stage name \"python:-slim\": invalid reference format",
+    "source": "log"
+   },
+   {
+    "quote": "ARG PYTHON_VERSION\nFROM python:${PYTHON_VERSION}-slim",
+    "source": "file"
+   },
+   {
+    "quote": "run: docker build -t rag-chatbot:ci .",
+    "source": "file"
+   }
+  ],
+  "root_cause": "The Dockerfile declares `ARG PYTHON_VERSION` with no default value, and the CI `docker build` passes no `--build-arg`. The FROM line therefore expands to the invalid image reference \"python:-slim\", so BuildKit fails before any layer is built.",
+  "suggested_fix": "Give the ARG a default in Dockerfile so that it matches the CI Python version:\nARG PYTHON_VERSION=3.11\nFROM python:${PYTHON_VERSION}-slim\n(Or pass it in the workflow instead: `docker build --build-arg PYTHON_VERSION=3.11 -t rag-chatbot:ci .`)",
+  "recommended_action": "fix_build"
+ },
+ "answer_turn": 2,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

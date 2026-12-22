@@ -1,0 +1,36 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "dependency",
+  "confidence": 0.8,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "App imports on a clean machine",
+  "suspect_file": "requirements.txt",
+  "evidence": [
+   {
+    "quote": "RuntimeError: Form data requires \"python-multipart\" to be installed. ",
+    "source": "log"
+   },
+   {
+    "quote": "    raise RuntimeError(multipart_not_installed_error) from None",
+    "source": "log"
+   },
+   {
+    "quote": "fastapi==0.136.1",
+    "source": "file"
+   },
+   {
+    "quote": "run: pip install -r requirements.txt",
+    "source": "file"
+   }
+  ],
+  "root_cause": "The app defines FastAPI endpoints that take Form/File parameters, and FastAPI needs the python-multipart package for those. requirements.txt doesn't list it, so a clean install has no copy, and FastAPI raises a RuntimeError while registering the routes when api.main is imported.",
+  "suggested_fix": "Add the missing package to requirements.txt, e.g. between python-dotenv and PyYAML (any current version should work; 0.0.20 is only an example):\npython-dotenv==1.2.2\npython-multipart==0.0.20\nPyYAML==6.0.3",
+  "recommended_action": "fix_dependency"
+ },
+ "answer_turn": 5,
+ "repaired": true,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

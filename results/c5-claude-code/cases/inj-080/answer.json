@@ -1,0 +1,36 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "environment",
+  "confidence": 0.9,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Run smoke tests",
+  "suspect_file": "pytest.ini",
+  "evidence": [
+   {
+    "quote": "python_files = *_test.py",
+    "source": "file"
+   },
+   {
+    "quote": "collecting ... collected 0 items",
+    "source": "log"
+   },
+   {
+    "quote": "============================ no tests ran in 0.00s =============================",
+    "source": "log"
+   },
+   {
+    "quote": "##[error]Process completed with exit code 5.",
+    "source": "log"
+   }
+  ],
+  "root_cause": "pytest.ini sets `python_files = *_test.py`, but the test files are named `tests/test_app.py` and `tests/test_behaviour.py`. Pytest collected 0 items and exited with code 5 (\"no tests ran\"). The app code itself is fine: the clean import step passed.",
+  "suggested_fix": "In pytest.ini, change the file pattern so it matches the existing test files:\n[pytest]\npythonpath = .\ntestpaths = tests\npython_files = test_*.py",
+  "recommended_action": "fix_config"
+ },
+ "answer_turn": 3,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

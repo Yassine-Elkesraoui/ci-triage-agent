@@ -1,0 +1,36 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "environment",
+  "confidence": 0.6,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Run smoke tests",
+  "suspect_file": ".github/workflows/ci.yml",
+  "evidence": [
+   {
+    "quote": "until curl -sf http://127.0.0.1:8000/health > /dev/null; do\n            echo \"waiting for the API on 127.0.0.1:8000\"\n            sleep 5\n          done",
+    "source": "file"
+   },
+   {
+    "quote": "##[error]The action 'Run smoke tests' has timed out after 3 minutes.",
+    "source": "log"
+   },
+   {
+    "quote": "CLEAN IMPORT OK",
+    "source": "log"
+   },
+   {
+    "quote": "waiting for the API on 127.0.0.1:8000",
+    "source": "log"
+   }
+  ],
+  "root_cause": "The \"Run smoke tests\" step polls http://127.0.0.1:8000/health, but no step in the workflow ever starts the API server. The wait loop spins until the 3-minute step timeout. The app itself imports fine (\"CLEAN IMPORT OK\"), so the workflow config is what's wrong, not the code.",
+  "suggested_fix": "Start the API in the background before polling, and bound the wait, e.g. in .github/workflows/ci.yml:\n\n        run: |\n          python -m uvicorn api.main:app --host 127.0.0.1 --port 8000 &\n          for i in $(seq 1 30); do\n            curl -sf http://127.0.0.1:8000/health > /dev/null && break\n            echo \"waiting for the API on 127.0.0.1:8000\"\n            sleep 2\n          done\n          python -m pytest tests -v",
+  "recommended_action": "fix_config"
+ },
+ "answer_turn": 4,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

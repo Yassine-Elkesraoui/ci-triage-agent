@@ -1,0 +1,32 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "dependency",
+  "confidence": 0.8,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Install dependencies",
+  "suspect_file": "requirements.txt",
+  "evidence": [
+   {
+    "quote": "ERROR: THESE PACKAGES DO NOT MATCH THE HASHES FROM THE REQUIREMENTS FILE. If you have updated the package versions, please update the hashes. Otherwise, examine the package contents carefully; someone may have tampered with them.",
+    "source": "log"
+   },
+   {
+    "quote": "        Expected sha256 2c63888f28f004817e6ddce7a7ace732f6fadfa7e5c15b629362da5cc13da58a\n             Got        f349ba8f4b75cb25c99c5c2d84e997e485204d2902a9597802b0371f09331fb8",
+    "source": "log"
+   },
+   {
+    "quote": "aiohappyeyeballs==2.6.1 --hash=sha256:2c63888f28f004817e6ddce7a7ace732f6fadfa7e5c15b629362da5cc13da58a",
+    "source": "file"
+   }
+  ],
+  "root_cause": "Line 1 of requirements.txt pins aiohappyeyeballs==2.6.1 with a sha256 hash that doesn't match the official PyPI wheel (the real one is f349ba8f…). pip's hash check stops the install before any app code or tests run. The previous run on main passed, so the bad hash most likely came in with this commit.",
+  "suggested_fix": "In requirements.txt, change line 1 to the wheel's real hash, or regenerate all hashes with `pip-compile --generate-hashes`:\naiohappyeyeballs==2.6.1 --hash=sha256:f349ba8f4b75cb25c99c5c2d84e997e485204d2902a9597802b0371f09331fb8",
+  "recommended_action": "fix_dependency"
+ },
+ "answer_turn": 3,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

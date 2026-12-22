@@ -1,0 +1,32 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "environment",
+  "confidence": 0.9,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Run smoke tests",
+  "suspect_file": ".github/workflows/ci.yml",
+  "evidence": [
+   {
+    "quote": "ERROR: file or directory not found: tests",
+    "source": "log"
+   },
+   {
+    "quote": "        working-directory: tests\n        timeout-minutes: 3\n        run: python -m pytest tests -v",
+    "source": "file"
+   },
+   {
+    "quote": "##[error]Process completed with exit code 4.",
+    "source": "log"
+   }
+  ],
+  "root_cause": "The \"Run smoke tests\" step sets `working-directory: tests` and then runs `pytest tests`, so pytest looks for `tests/tests`. That path doesn't exist, so pytest collects nothing and exits with code 4. The app imported fine in the step before, so the code isn't the problem.",
+  "suggested_fix": "In .github/workflows/ci.yml, delete the `working-directory: tests` line so pytest runs from the repo root:\n      - name: Run smoke tests\n        timeout-minutes: 3\n        run: python -m pytest tests -v",
+  "recommended_action": "fix_config"
+ },
+ "answer_turn": 1,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

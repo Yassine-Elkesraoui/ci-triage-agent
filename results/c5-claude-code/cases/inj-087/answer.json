@@ -1,0 +1,32 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "build",
+  "confidence": 0.97,
+  "failing_job": "Docker image builds",
+  "failing_step": "Build image",
+  "suspect_file": "Dockerfile",
+  "evidence": [
+   {
+    "quote": "ERROR: failed to build: failed to solve: dockerfile parse error on line 17: unknown instruction: PIP_NO_CACHE_DIR=1",
+    "source": "log"
+   },
+   {
+    "quote": "ENV PYTHONUNBUFFERED=1 \\\n    PYTHONDONTWRITEBYTECODE=1\n    PIP_NO_CACHE_DIR=1",
+    "source": "file"
+   },
+   {
+    "quote": "Import & route smoke tests",
+    "source": "history"
+   }
+  ],
+  "root_cause": "In the Dockerfile's multi-line ENV instruction, line 16 (`PYTHONDONTWRITEBYTECODE=1`) has no trailing line-continuation backslash. That ends the ENV there, so BuildKit reads line 17 `PIP_NO_CACHE_DIR=1` as an unknown instruction and the parse fails. The Python smoke tests passed.",
+  "suggested_fix": "ENV PYTHONUNBUFFERED=1 \\\n    PYTHONDONTWRITEBYTECODE=1 \\\n    PIP_NO_CACHE_DIR=1",
+  "recommended_action": "fix_build"
+ },
+ "answer_turn": 2,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}

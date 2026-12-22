@@ -1,0 +1,36 @@
+{
+ "status": "ok",
+ "diagnosis": {
+  "category": "flaky",
+  "confidence": 0.9,
+  "failing_job": "Import & route smoke tests",
+  "failing_step": "Run smoke tests",
+  "suspect_file": "tests/test_behaviour.py",
+  "evidence": [
+   {
+    "quote": "E        +  where 1 = len([DocumentChunk(document_id=UUID('3f2686fe-8fce-4fac-a4fb-2224578ceff7'), index=0, content='A short note.', char_count=13)])",
+    "source": "log"
+   },
+   {
+    "quote": "    # Documents are processed oldest first, and ids are handed out in upload order.\n    oldest = min(uploads)",
+    "source": "file"
+   },
+   {
+    "quote": "    uploads = {uuid4(): text}\n    uploads[uuid4()] = \"A short note.\"",
+    "source": "file"
+   },
+   {
+    "quote": "FAILED tests/test_behaviour.py::test_chunking_splits_long_text_into_multiple_chunks - AssertionError: assert 1 > 1",
+    "source": "log"
+   }
+  ],
+  "root_cause": "The test assumes uuid4() ids sort in the order they were created and uses min(uploads) to pick the \"oldest\" (long) document. uuid4 values are random, so about half the time min() picks the short note. That note gives one chunk, and the assertion fails whatever the code does.",
+  "suggested_fix": "Pick the document deterministically, e.g. in tests/test_behaviour.py:\n    long_id = uuid4()\n    uploads = {long_id: text}\n    uploads[uuid4()] = \"A short note.\"\n    chunks = _service().chunk(long_id, uploads[long_id])\n    assert len(chunks) > 1\n(or use `oldest = next(iter(uploads))`, since dicts keep insertion order).",
+  "recommended_action": "rerun_and_quarantine"
+ },
+ "answer_turn": 2,
+ "repaired": false,
+ "invalid_submissions": 0,
+ "repeated_calls": 0,
+ "ended_by": null
+}
