@@ -86,6 +86,7 @@ call**.
 **`inj-073`.**
 - It stays **void** in the primary test, scored as wrong, as the protocol stood when it ran.
 - A labelled **sensitivity line** grades its repaired answer (section 7). Both are reported, the primary first.
+  D2 widens this line to S1, which grades both void cases by their recorded answers.
 
 **D1 harness commit: `baafad8c8546edbf5bc9bbbdecee79e2d080fd64`** (`baafad8`, 2026-12-22). CI was green on it: run 51141251904, 5,374 passed
 and 50 skipped, offline. It changes only check 1 (`checks.tool_call_check`, and its use in `check_session` and
@@ -95,6 +96,42 @@ the runner), adds `recheck-calls`, and adds tests. `inj-074` to `inj-090` run fr
 - The new check, with offline tests, is the D1 harness commit above.
 - The run resumes at `inj-074` with `--void-fixed` naming D1.
 - After the run, check 1 under the new rule is run again on all 30 cases. Misnamed calls are reported per case.
+
+### D2 (2026-12-22): the CLI updated during the run; the remaining cases run on a pinned 2.1.355 copy
+
+**When.** During the holdout run, after 24 cases: `inj-061` to `inj-083`, then `inj-084`. Decided before any
+answer was read or graded.
+
+**What happened (`inj-084`).**
+- This interactive Claude Code session's own updater replaced the CLI with 2.1.356 at 18:58 UTC, between
+  `inj-083` and `inj-084`. `DISABLE_AUTOUPDATER=1` applied only to the child sessions, not to the interactive
+  session that runs the harness.
+- `inj-084` ran on 2.1.356. Its billing-header line was `cc_version=2.1.356.a3e`, not the template's
+  `2.1.355.0f6`, so check 3 voided it. The runner stopped, as section 6 says.
+- Every other check on `inj-084` passed.
+
+**`inj-061` to `inj-083` ran on 2.1.355**, as each case's checks confirm:
+- every session's `init` event gives `claude_code_version` 2.1.355;
+- check 3 passed for each, so its billing-header line matched the 2.1.355 template;
+- `inj-073`'s only failure was check 1 (D1).
+
+**The fix: the CLI is pinned.**
+- The 2.1.355 binary that the native installer keeps (`versions/2.1.355`) is copied to
+  `C:\c5-cli\claude-2.1.355.exe`. That folder is outside `C:\c5` and outside the repository.
+  - SHA-256: `c00fd28083c4f6156959eab0e4fa419bd8d4a66604368fdec09aad74e8c653e0`, the same as the installer's copy.
+  - It reports `2.1.355 (Claude Code)`. This is checked again just before the first remaining case.
+- An update to the installed CLI cannot change or remove this copy.
+- The remaining cases, `inj-085` to `inj-090`, run on it through the runner's existing `--claude` option, with
+  `--void-fixed` naming D2. No harness code changes: they run from the D1 harness commit `baafad8`.
+
+**`inj-084`.**
+- It stays **void** in the primary test, scored as wrong, and is not rerun (one run per case).
+- Its recorded answer, from 2.1.356, with every other check passed, is graded in the sensitivity line S1
+  (section 7), with `inj-073`'s.
+
+**S1: both void cases graded by their recorded answers.** This replaces D1's sensitivity line:
+- the primary figures again, with `inj-073` (its repaired answer) and `inj-084` graded by their recorded answers;
+- reported after the primary result, and not a second test.
 
 ## 1. Question
 
@@ -343,7 +380,8 @@ for `claude-opus-5-5`, `effortLevel: high`. `opus` resolves to `claude-opus-5-5`
   `--model claude-opus-5-5 --effort high`.
 - The CLI version is `2.1.355`. Every case records the `claude --version` output, the model id from the `init`
   event, and the model id in each response. A different id in any response voids the case.
-- The CLI is not updated during the 30 runs. If it updates anyway, the version change is reported.
+- The CLI is not updated during the 30 runs. If it updates anyway, the version change is reported. (It did: D2.
+  From `inj-085` on, the runs use a pinned copy of 2.1.355.)
 
 ### Usage limits and errors
 
@@ -505,9 +543,10 @@ A non-significant result is likely, and it is not evidence of no difference.
 
 Every table names this arm **Claude Code (Opus 5.5, agent v2's prompt)**.
 
-**Sensitivity line (deviation D1).** `inj-073` is void in the primary test, scored as wrong. A labelled
-sensitivity line repeats the primary figures with its repaired answer graded in its place. It is reported after
-the primary result, and it is not a second test.
+**S1: both void cases graded by their recorded answers (deviations D1 and D2).**
+- `inj-073` and `inj-084` are void in the primary test, scored as wrong.
+- S1 repeats the primary figures with each graded by its recorded answer (`inj-073`'s repaired answer).
+- It is reported after the primary result, and it is not a second test.
 
 **Descriptive only (no test, no significance claim):**
 - category accuracy against hybrid v1 and one-call v2, both Gemini log-only, from their banked B4 grades;
