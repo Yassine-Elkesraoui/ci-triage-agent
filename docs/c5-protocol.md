@@ -439,13 +439,25 @@ revises one.
 
 ## Harness
 
-**Harness commit: `fb4451caa961393dba067f08080d12f6fc5e4d4d`** (`fb4451c`, 2026-12-22). CI was green on it: run 51126371438, 5,339 passed and
+**Harness commit: `855111aecb47085cf6ec23c1b3051fa292cc8601`** (`855111a`, 2026-12-22). CI was green on it: run 51128116277, 5,344 passed and
 50 skipped, offline.
 - It holds the server's C5 options, the request log, the harness, the checks with the fixed templates, and the
   dry run.
 - In this commit the holdout runner is refused (`python -m ci_triage.c5 run`). The commit that enables it
   changes only that, and its id is recorded here before the first holdout case.
 - Any other change to the harness after that is a deviation (see the top of this protocol).
+
+**Replaced before any holdout case:** `fb4451c` (CI run 51126371438, green).
+- Its second dry run, given a relative output folder, passed the MCP server a relative `--state` folder. The
+  server runs in the session's own folder, so it could not read its case file and exited. The checks failed
+  every session (`triage: failed`, no tools offered).
+- The harness then resumed the session for the repair three times, not once.
+- `855111a` fixes both:
+  - every folder is absolute;
+  - a session whose server did not connect ends the case, with no resume;
+  - a repair session is the case's last;
+  - the request log refuses any model request that does not offer the server's tools.
+- The third dry run below was made with `855111a`.
 
 ## 9. Order
 
