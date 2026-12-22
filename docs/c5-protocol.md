@@ -33,6 +33,17 @@ notwithstanding. They are accepted as a known, fixed difference:
 
 The dry run's capture also shows that no plugin, skill or subagent text reaches the model (section 4).
 
+**Bundle-check and runner amendment (2026-12-22, before any holdout case).**
+- **The bundle check runs before each session (section 2).** A missing record, a record with no text, or a
+  SHA-256 mismatch stops the whole run before any model request. There is no length fallback: all 30 records
+  hold the text.
+- **The runner's rules (section 3, "Usage limits and errors"; sections 5 and 6):** what counts as a cut-off, how
+  long a pause lasts, where each attempt is kept, and that a void stops the run.
+- **A fix found while building the runner:** the request log's turn limit is now per session, so the answer
+  turn (turn 8) and its repair (turn 9) get through (section 3, "Turns").
+- **The runner check on `inj-001` (section 4):** the runner and the freeze, run once on the development case,
+  before the harness commit.
+
 ## 1. Question
 
 On the 30 holdout cases (lab v1.1, `inj-061` to `inj-090`), in log-only mode, how does Claude Code do when it
@@ -55,6 +66,13 @@ The same as agent v2 in log-only mode, through the C3 MCP server:
   - **The bundle check (d):** agent v2's banked records hold the bundle's text (`user_message`). For every
     holdout case, the SHA-256 of the bundle sent must equal the SHA-256 of that text. This also holds in
     length: in all 30 records, `prompt_chars` equals the system prompt's 4,049 characters plus `user_message`.
+  - **Before each holdout session (bundle-check amendment):**
+    - the harness compares the bundle's SHA-256 with that of the banked `user_message`, before it makes any
+      folder, starts the request log or starts Claude Code;
+    - a missing record, a record with no text, or a different hash stops the whole run, before any model
+      request. The case is not void, because no session started, and nothing runs until the cause is found;
+    - there is no length fallback: all 30 records hold the text.
+  - **After the session:** check 4 (section 6) repeats the comparison.
   - `inj-001` has no agent v2 record. In the dry run, the bundle is checked against the one agent v2's code
     builds for it.
 - **Tools:** the C3 MCP server in replay mode, with `--no-diagnose`, `--submit` and `--no-instructions`. It
@@ -131,6 +149,15 @@ does not, this section is amended, as a deviation, before any holdout run.
      repair is then used, and `--max-turns 1`). Claude Code needs a user turn to resume, so here the repair
      message is a user turn as well as the tool's result.
 3. Still no valid submission: invalid_output, scored as wrong, as for agent v2.
+
+**The request log's turn limit is per session (runner amendment).**
+- Each session's limit is its first turn plus its `--max-turns`, less one: turn 7 for the search session, and
+  turns 8 and 9 for the answer turn and its repair.
+- Before the amendment, the limit was the search session's 7 turns for every session, which would have refused
+  the answer turn. The dry run did not reach it: its protocol session answered at turn 4, and its mechanics
+  session ran without a limit.
+- A turn the request log refuses while no answer is recorded means the CLI went past `--max-turns`. The case
+  is then invalid_output, as agent v2's loop allowed no such turn.
 
 Agent v2's context budget (16,384 tokens) is not imposed: the CLI has no such limit, and it would come from
 Claude Code's own context handling. In agent v2's log-only holdout run it never bound (`context_forced`: 0), so
@@ -275,6 +302,22 @@ for `claude-opus-5-5`, `effortLevel: high`. `opus` resolves to `claude-opus-5-5`
 - **Other API errors:** for a session that fails on another API error after Claude Code's own retries, phase B's
   rule applies. It is rerun at most twice. If it still fails, it is api_error, and the run is reported on n − k
   cases plus the 30-case figure with those cases as wrong.
+- **How the runner applies this (runner amendment):**
+  - **A cut-off session:** one that ends with an error result other than the turn limit, or with no result
+    event, or that times out (30 minutes), while no answer is recorded and the harness did not end it.
+    - It is a **plan limit** if the request log holds a 429 answer from that session, or the error's text
+      contains "limit". Otherwise it is an **API error**.
+    - The attempt ends there, with no answer-turn resume.
+  - **The pause:** until the reset time, if the error gives one (a Unix time, or a clock time), plus 2 minutes.
+    Otherwise 30 minutes. The case is then run again from the start in a new session.
+    - After 24 pauses in one run, the run stops, and it is resumed later.
+    - A rerun that is cut off again is another cut-off attempt.
+  - **Where attempts are kept:**
+    - every cut-off, API-error or interrupted attempt is kept in `attempts/<case>-<n>-<kind>/`. Its section 6
+      checks are recorded, and it is neither graded nor read for its answer;
+    - the graded attempt is in `cases/<case>/`.
+  - **An interrupted attempt:** one the runner did not finish, for example because the runner itself stopped.
+    It is kept the same way, and the case is run again.
 
 ## 4. Pre-run check (before any holdout case)
 
@@ -305,6 +348,17 @@ They must show:
 
 Anything that does not hold becomes a dated amendment, committed before the first holdout case.
 
+**The runner check (runner amendment).** `python -m ci_triage.c5 runner-check` runs the holdout runner and the
+freeze, with their section 6 checks and privacy scan, on `inj-001` only. It is written to a folder of its own,
+and nothing from it is committed. It ran once before the harness commit (2026-12-22):
+- the case was graded on its first attempt, and every check passed;
+- 4 model turns, 5 tool calls;
+- tool parity 4 of 4;
+- the token occurred 0 times in 20 kept files;
+- the freeze scan found no hits in the 4 files it would commit.
+
+Its answer is not graded.
+
 **What the first dry run showed (2026-12-22).**
 - The checks passed except one. Claude Code adds the three fixed texts above, and the first check, which
   searched only for private strings, did not flag the "# Environment" message. That led to the dry-run
@@ -327,12 +381,16 @@ Anything that does not hold becomes a dated amendment, committed before the firs
   only the section 6 checks look at the files. They are automated, and print counts and check results, never a
   diagnosis.
 - **The frozen folder:** `results/c5-claude-code/`. It holds:
-  - for each case: the stream-json transcript, the server's call log and the answer;
+  - for each case: the stream-json transcript, the server's call log and the answer, in `cases/<case>/`, and
+    the same for any cut-off attempt in `attempts/` (runner amendment);
   - `run-notes.md` (pauses, errors, any deviation);
   - `MANIFEST.sha256`.
 - **What stays local:** the request log (the proxy's captures), the session files and the harness log stay
   local and gitignored. Request bodies carry account and session ids. The manifest lists them by SHA-256
   only.
+- **The manifest** (`python -m ci_triage.c5 freeze`) lists every file in the folder by SHA-256. That includes
+  the local ones: `local/` (request logs, session files, stderr), `checks/`, `private/`, `harness.log`,
+  `run-state.json` and `run-notes.md`. The manifest is written only after the scan passes.
 - **The freeze:** only the transcripts, call logs, answers and the manifest are force-added, as B3's raw outputs
   were (`0cde213`), before any grading code reads them. Grading reads them only through the manifest's hashes.
 - **The scan before the freeze commit:** every file to commit is scanned for the token (count only), the user
@@ -345,6 +403,8 @@ Anything that does not hold becomes a dated amendment, committed before the firs
 A case is **void** if any of these fails. A void case is reported with its reason, counted as wrong for Claude
 Code in the primary test, and not rerun (one run per case). After a void, the remaining cases wait until the
 cause is fixed and recorded in `run-notes.md`, so the same fault does not repeat.
+- The runner stops at a void.
+- It resumes only with `--void-fixed <note>`, and the note goes into `run-notes.md` (runner amendment).
 
 1. Every tool call in the transcript and the request log is one of the server's tools (`mcp__triage__*`). Any
    other tool call voids the case, even a refused one.
