@@ -14,7 +14,7 @@ Two lockfiles pin every dependency, with sha256 hashes, for every platform (Wind
 
 - **The versions:** every pin is the version installed in the project's virtual environment, where phase B ran. The
   packages that phase B's banked records name keep the versions they record: langgraph 1.2.17, langchain-core
-  1.7.6, google-genai 2.34.0, ollama 0.6.3 and pydantic 2.14.1, on Python 3.11.9. CI now runs Python 3.11.9 too.
+  1.7.6, google-genai 2.34.0, ollama 0.6.3 and pydantic 2.14.1, on Python 3.11.9. CI now runs Python 3.11.9 too, on `ubuntu-24.04`: `ubuntu-latest` is 26.04, which has no 3.11.9 build.
   The one entry not in that venv is `httpx2-jsfetch`, which installs only on emscripten.
 - **CI's install:** `pip install --require-hashes --no-deps -r requirements.lock`, then
   `pip install --no-deps -e .` and `pip check`. Nothing is resolved in CI.
