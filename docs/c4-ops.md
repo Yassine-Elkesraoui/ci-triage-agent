@@ -152,3 +152,13 @@ the holdout files against their manifests, and copies no label.
 
 CI installs from the lock, runs `pytest`, and adds the summary line as a public annotation ("pytest: N passed,
 M skipped in T s"). The counts can then be read without the job log, which GitHub serves only to repository admins.
+
+The run on `d4e2e48` (50944234519) succeeded: **5,314 passed, 50 skipped in 92 s**.
+
+The full suite run locally on the same tree gave 5,391 passed and 59 skipped, in 48 min. The 86 tests CI does not
+have are the saved-run checks of `test_grader_v2.py` and `test_grader_v2_1.py`. They are parametrized over runs
+saved in the gitignored `results/` (5 tests × 16 runs, plus 6), so a clean checkout does not collect them. A fresh
+clone collects 5,364 tests, which is CI's count exactly.
+
+The first C4 run (50943985650) failed in `setup-python`: `ubuntu-latest` is now Ubuntu 26.04, and it has no
+Python 3.11.9 build. CI now runs on `ubuntu-24.04`.
