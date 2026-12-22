@@ -437,6 +437,16 @@ revises one.
 - **Plan limits.** A pause between cases does not change a case, but the runs may span days; the dates are
   reported.
 
+## Harness
+
+**Harness commit: `fb4451caa961393dba067f08080d12f6fc5e4d4d`** (`fb4451c`, 2026-12-22). CI was green on it: run 51126371438, 5,339 passed and
+50 skipped, offline.
+- It holds the server's C5 options, the request log, the harness, the checks with the fixed templates, and the
+  dry run.
+- In this commit the holdout runner is refused (`python -m ci_triage.c5 run`). The commit that enables it
+  changes only that, and its id is recorded here before the first holdout case.
+- Any other change to the harness after that is a deviation (see the top of this protocol).
+
 ## 9. Order
 
 1. Commit this protocol and the plan's decisions 17 to 19. No C5 run before this commit.
