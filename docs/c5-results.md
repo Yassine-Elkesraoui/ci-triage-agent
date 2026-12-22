@@ -267,6 +267,152 @@ the billing line differed, as D2 says).
 - **Two void cases.** They come from the harness (D1, D2), not from the evidence. The primary scores both as
   wrong. S1 shows the figures with their recorded answers.
 
+## 6. Exploratory (post hoc, not pre-registered)
+
+This section was added on 2026-12-22, after the grades above had been seen.
+- It describes what the frozen transcripts, answers and call logs show, beside phase B's banked records. Agent
+  v2's tool outputs come from an offline replay of its recorded calls.
+- It makes no claim of cause, has no test, and changes no figure above. No model was called, and no frozen file
+  changed.
+
+### E1. Confusion (true category × predicted), log-only
+
+**Claude Code (Opus 5.5, agent v2's prompt), primary**
+
+| true \ predicted | real_regression | flaky | dependency | environment | timeout | build | none |
+|---|---|---|---|---|---|---|---|
+| real_regression | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| flaky | 0 | 5 | 0 | 0 | 0 | 0 | 0 |
+| dependency | 0 | 0 | 4 | 0 | 0 | 0 | 1 |
+| environment | 0 | 0 | 0 | 5 | 0 | 0 | 0 |
+| timeout | 2 | 0 | 0 | 1 | 1 | 0 | 1 |
+| build | 0 | 0 | 0 | 0 | 0 | 5 | 0 |
+
+False flaky calls: 0 (-); false timeout calls: 0 (-).
+
+**agent v2, Gemini, log-only**
+
+| true \ predicted | real_regression | flaky | dependency | environment | timeout | build | none |
+|---|---|---|---|---|---|---|---|
+| real_regression | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| flaky | 4 | 1 | 0 | 0 | 0 | 0 | 0 |
+| dependency | 0 | 0 | 5 | 0 | 0 | 0 | 0 |
+| environment | 1 | 0 | 0 | 4 | 0 | 0 | 0 |
+| timeout | 0 | 0 | 0 | 0 | 5 | 0 | 0 |
+| build | 0 | 0 | 0 | 2 | 0 | 3 | 0 |
+
+False flaky calls: 0 (-); false timeout calls: 0 (-).
+
+**hybrid v1, Gemini, log-only**
+
+| true \ predicted | real_regression | flaky | dependency | environment | timeout | build | none |
+|---|---|---|---|---|---|---|---|
+| real_regression | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| flaky | 4 | 1 | 0 | 0 | 0 | 0 | 0 |
+| dependency | 0 | 0 | 5 | 0 | 0 | 0 | 0 |
+| environment | 1 | 0 | 0 | 4 | 0 | 0 | 0 |
+| timeout | 0 | 0 | 0 | 0 | 5 | 0 | 0 |
+| build | 0 | 0 | 0 | 0 | 0 | 5 | 0 |
+
+False flaky calls: 0 (-); false timeout calls: 0 (-).
+
+**one-call v2, Gemini, log-only**
+
+| true \ predicted | real_regression | flaky | dependency | environment | timeout | build | none |
+|---|---|---|---|---|---|---|---|
+| real_regression | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| flaky | 5 | 0 | 0 | 0 | 0 | 0 | 0 |
+| dependency | 0 | 0 | 5 | 0 | 0 | 0 | 0 |
+| environment | 0 | 0 | 0 | 5 | 0 | 0 | 0 |
+| timeout | 0 | 0 | 0 | 0 | 5 | 0 | 0 |
+| build | 0 | 0 | 0 | 0 | 0 | 5 | 0 |
+
+False flaky calls: 0 (-); false timeout calls: 0 (-).
+
+No arm called a case flaky or timeout that was not.
+
+### E2. The five flaky cases (inj-066 to inj-070)
+
+**What the evidence held** (phase B's E7 for the bundle and the reruns):
+- **The bundle** shows the run and its jobs with step durations, the failure block, and the workflow file,
+  whose `timeout-minutes: 3` is the only "timeout" in it.
+  - Signs of nondeterminism in it: `asyncio` in inj-066 and inj-067, and the `Pacific/Auckland` assertion in
+    inj-070.
+  - inj-068 and inj-069 have none.
+- **Passing same-commit reruns** exist only for inj-068 and inj-070. A `list_runs` output showed one only on
+  inj-070, to both arms.
+- **The test file** held a nondeterministic construct in all five cases:
+  - inj-066: random sleeps collected with `asyncio.as_completed`;
+  - inj-067: random sleeps with `asyncio.wait(..., FIRST_COMPLETED)`;
+  - inj-068: `min(uploads)` over `uuid4()` keys, taken as upload order;
+  - inj-069: `max(drafts)` over `uuid4()` keys, taken as "newer drafts get larger ids";
+  - inj-070: `date.today()` against `Pacific/Auckland`.
+
+**Claude Code (Opus 5.5, agent v2's prompt): flaky on 5/5, 2 turns each.**
+- It read the test file in every case, and called `list_runs` (limit 10) on all but inj-068.
+- Each answer quoted the file's nondeterministic lines, plus the failure line.
+- Each root cause calls the test nondeterministic:
+  - inj-066: completion order;
+  - inj-067: a race;
+  - inj-068 and inj-069: `uuid4` values are random;
+  - inj-070: the UTC/Auckland date window, with a passing run of the same commit.
+
+**Agent v2 (Gemini, log-only): flaky on 1/5 (inj-070), real_regression with confidence 1.0 on inj-066 to
+inj-069; 6, 2, 3, 3 and 4 turns.**
+- It also read the test file in every case, and called `list_runs` (limit 5) on inj-066 and inj-070.
+- Its quotes are the failure lines.
+  - On inj-069 it also quoted the `uuid4` lines.
+  - On inj-067 it also quoted, from the log, the call `asyncio.run(first_result())`.
+- Its inj-067 root cause describes the race ("the short summary task finished first sometimes") and still gives
+  real_regression.
+
+**inj-069** (no passing rerun, no sign in the bundle).
+- The bundle holds the run and jobs, the failure block (a pydantic `ValidationError`: the question `'?'` is
+  shorter than 3 characters) and the workflow file.
+- Both arms fetched `tests/test_behaviour.py` and quoted the same lines:
+  `drafts = {uuid4(): "?"}` / `drafts[uuid4()] = "What is RAG?"` / `# The newest draft is the one sent, and
+  newer drafts get larger ids.`
+- Claude Code's root cause: `uuid4` values are random, so `max(drafts)` picks the `'?'` draft about half the
+  time, and the schema rightly rejects it.
+- Agent v2's root cause: the test sends `"?"`, which violates the schema's `min_length=3`.
+
+### E3. The timeout misses (inj-081, inj-083, inj-085, and inj-084's recorded answer)
+
+The request named inj-073's recorded answer. inj-073 is a dependency case, and its recorded answer is right
+(S1). The fourth timeout miss is inj-084, void in the primary, whose recorded answer is real_regression. So E3
+covers inj-084. inj-082, the timeout case Claude Code got right, is given for reference.
+
+**What the bundle held, in all five timeout cases:**
+- a failure block of kind `timeout`, with the line `##[error]The action 'Run smoke tests' has timed out after 3
+  minutes.`;
+- the step "Run smoke tests" failed after 190 to 193 s;
+- the workflow's `timeout-minutes: 3`.
+
+| case | Claude Code: predicted, turns | its calls | timeout lines it cited | agent v2: predicted, turns | timeout lines agent v2 cited |
+|---|---|---|---|---|---|
+| inj-081 | real_regression, 4 | `get_file` ×4 (tests, `api/main.py`, also at an earlier ref), `list_runs` | the timed-out line, "Terminate orphan process" | timeout, 5 | the timed-out line, `timeout-minutes: 3` |
+| inj-083 | environment, 4 | `list_runs`, `get_file` (workflow at a ref), `get_job_log` | the timed-out line | timeout, 4 | the timed-out line, `timeout-minutes: 3` (in a workflow quote) |
+| inj-085 | real_regression, 4 | `get_file` ×4 (tests, `chunking_service.py`, also at an earlier ref), `list_runs` | the timed-out line, "Terminate orphan process" | timeout, 8 | the timed-out line, "Terminate orphan process" |
+| inj-084 (recorded) | real_regression, 3 | `get_file` ×3 (tests, `api/main.py`, `tests`), `list_runs` | the timed-out line | timeout, 6 | the timed-out line, `timeout-minutes: 3` |
+| inj-082 (right) | timeout, 3 | `get_file` ×2, `list_runs` | the timed-out line, `timeout-minutes: 3`, "Terminate orphan process" | timeout, 3 | the timed-out line |
+
+**Claude Code on the four misses:**
+- It cited the timed-out line in every one.
+- It cited `timeout-minutes: 3` in none, and no job or step duration and no cancellation line in any. Agent v2
+  cited no duration or cancellation line either.
+- Each root cause names a construct in the code or workflow that would make the step hang, and gives that
+  construct's category:
+  - inj-081: a non-reentrant lock taken twice;
+  - inj-083: the smoke step polls `/health`, but no step starts the server (environment);
+  - inj-085: a regex with a nested quantifier that backtracks;
+  - inj-084: `read_root` retrying `importlib.metadata.version` forever.
+- On inj-081, its `list_runs` output included the case's passing same-commit rerun.
+
+**Agent v2:**
+- It read the workflow file and the job log or failure block, and `get_jobs` too on inj-081, inj-084 and
+  inj-085.
+- Its root causes say the step exceeded its 3-minute limit. inj-085 adds "likely due to a hanging test".
+
 ## Reproducing
 
 ```text
