@@ -26,14 +26,14 @@ flowchart LR
 
 ## Results
 
-Category accuracy in log-only mode (no diff), one run per candidate. Each phase is a different set of cases or a
+Category accuracy, one run per candidate, in log-only mode (no diff) unless a row says full mode. Each phase is a different set of cases or a
 different question, so the rows are not pooled or compared across phases.
 
 | phase | cases | what was compared | result |
 |---|---|---|---|
-| **A** (development) | lab v1.0, 60 cases | rules v1 against LLM predictors | rules v1 39/60; best LLM, agent v1 on Ollama, 51/60 (exact McNemar p = 0.004). With the diff (full mode), rules v1 got 58/60. |
-| **B** (holdout, pre-registered) | lab v1.1, 30 unseen cases | 5 candidates, 2 models, 2 modes | hybrid v1 (rules, then agent v2) 25/30 on both models; agent v2 23/30; rules v1 19/30. None of the 4 pre-registered tests was significant at α = 0.0125. |
-| **C5** (pre-registered) | the same 30 holdout cases | Claude Code (Opus 5.5) with agent v2's tools, evidence and prompt, against agent v2 on Gemini | 25/30 against 23/30, p = 0.774, not significant. Descriptive: suspect file 28/30 against 22/30. |
+| **A** (development) | lab v1.0, 60 cases | rules v1 against LLM predictors | rules v1 39/60; best LLM, agent v1 on qwen (Ollama), 51/60 (exact McNemar p = 0.004). With the diff (full mode), rules v1 got 58/60. |
+| **B** (holdout, pre-registered), log-only | lab v1.1, 30 unseen cases | 5 candidates, 2 models, 2 modes | hybrid v1 (rules, then agent v2) 25/30 on both models; agent v2 23/30; rules v1 19/30. None of the 4 pre-registered tests was significant at α = 0.0125. Full mode: rules v1 and hybrid v1 30/30; 16 cases were decided by the changed file paths. |
+| **C5** (pre-registered), log-only | the same 30 holdout cases | Claude Code (Opus 5.5) with agent v2's tools, evidence and prompt, against agent v2 on Gemini | 25/30 against 23/30, p = 0.774, not significant. Descriptive: suspect file 28/30 against 22/30. |
 | **C, live** | 2 demo pull requests | the webhook service, end to end | Both triaged from GitHub's event and commented on their PR. Demo 1 needed a job re-run after a 401 on its first attempt. No accuracy is claimed from two demos. |
 
 The demo 2 comment, posted by the service on a pull request in the lab

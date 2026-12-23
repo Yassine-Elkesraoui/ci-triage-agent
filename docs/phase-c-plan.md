@@ -134,6 +134,15 @@ and produce a diagnosis for a failing run.
     - That covers the old rows' checks: the demo failures, and a new failing run getting a record with no
       manual step.
     - The demo-failure rules below still apply to any later live case.
+
+    **Erratum (2026-12-23).** The claim that the demos' intended categories were written down before they ran
+    is withdrawn.
+    - `docs/c2-live-demo.md` was committed after both demos had run (`5b2e007`, 2026-12-21 19:21 UTC).
+    - The repository holds no earlier dated record of the intended categories, so the committed files cannot
+      show that they came first.
+    - No label or accuracy is claimed for the demos (`reports/c-summary.md`, limitation 1).
+    - The rest of this decision is unchanged.
+
 18. **C5 is a comparison with Claude Code** (`docs/c5-protocol.md`). It runs on the 30 holdout cases, log-only,
     with exactly agent v2's tools and evidence through the C3 MCP server.
     - The protocol is committed before any C5 harness code is run on a holdout case.
